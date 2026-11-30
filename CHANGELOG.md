@@ -2,6 +2,16 @@
 
 All notable changes to `laravel-backup` will be documented in this file.
 
+## 10.5.1 - 2026-11-30
+
+### What changed
+
+The installation docs now include the `log_channel` option, with the same comments and default as `config/backup.php`. No runtime behavior changed.
+
+Thanks to @farisbasha for the contribution in https://github.com/spatie/laravel-backup/pull/1991.
+
+**Full changelog**: https://github.com/spatie/laravel-backup/compare/10.5.0...10.5.1
+
 ## 10.5.0 - 2026-11-18
 
 ### What changed
