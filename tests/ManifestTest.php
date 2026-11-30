@@ -1,6 +1,7 @@
 <?php
 
 use Spatie\Backup\Tasks\Backup\Manifest;
+use Spatie\Backup\Tests\TestSupport\ChunkedFileStreamWrapper;
 
 beforeEach(function () {
     $this->initializeTempDirectory();
@@ -46,6 +47,14 @@ test('an array of files can be added to it', function () {
     $this->manifest->addFiles($testFiles);
 
     expect($this->manifest)->toHaveCount(count($testFiles));
+});
+
+it('counts its files when a userland stream wrapper serves file://', function () {
+    $testFiles = getManifestTestFiles();
+
+    $this->manifest->addFiles($testFiles);
+
+    expect(ChunkedFileStreamWrapper::wrap(fn () => $this->manifest->count()))->toBe(count($testFiles));
 });
 
 it('will not add an empty path', function () {
