@@ -23,7 +23,7 @@ class MaximumAgeInDays extends HealthCheck
 
         $this->failIf(
             $this->isTooOld($newestBackup),
-            trans('backup::notifications.unhealthy_backup_found_old', ['date' => $newestBackup->date()->format('Y/m/d h:i:s')])
+            trans('backup::notifications.unhealthy_backup_found_old', ['date' => $newestBackup->date()->format('Y/m/d H:i:s')])
         );
     }
 
