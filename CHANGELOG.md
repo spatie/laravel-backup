@@ -2,6 +2,18 @@
 
 All notable changes to `laravel-backup` will be documented in this file.
 
+## 10.5.2 - 2026-12-09
+
+### What changed
+
+Fixed afternoon backup times in unhealthy-backup notifications. The maximum-age failure message now uses the 24-hour clock, so a backup made at 14:30 is reported as 14:30 rather than 02:30. Backup age calculations and health-check behavior are unchanged.
+
+Regression tests cover the health-check message and monitor-generated email, Discord, and webhook output.
+
+Thanks to @manch1915 for the fix in https://github.com/spatie/laravel-backup/pull/1996.
+
+**Full changelog**: https://github.com/spatie/laravel-backup/compare/10.5.1...10.5.2
+
 ## 10.5.1 - 2026-11-30
 
 ### What changed
@@ -73,7 +85,7 @@ Thanks to @jeffersongoncalves for tracking this down.
 
 ### What's Changed
 
-* Bump actions/checkout from 4 to 7 by @dependabot[bot] in https://github.com/spatie/laravel-backup/pull/1981
+* Bump actions/checkout from 4 to 7 by @dependabot\[bot\] in https://github.com/spatie/laravel-backup/pull/1981
 * Add support for --config option to override backup configuration by @robert-abram in https://github.com/spatie/laravel-backup/pull/1983
 
 ### New Contributors
@@ -233,7 +245,7 @@ v10 is a major release requiring PHP 8.4+ and Laravel 12+. See the [upgrade guid
 ### What's Changed
 
 * Fix: allows backups to continue when some destinations fail instead of failing completely by @imhayatunnabi in https://github.com/spatie/laravel-backup/pull/1933
-* Bump stefanzweifel/git-auto-commit-action from 6 to 7 by @dependabot[bot] in https://github.com/spatie/laravel-backup/pull/1931
+* Bump stefanzweifel/git-auto-commit-action from 6 to 7 by @dependabot\[bot\] in https://github.com/spatie/laravel-backup/pull/1931
 
 **Full Changelog**: https://github.com/spatie/laravel-backup/compare/9.3.5...9.3.6
 
@@ -243,7 +255,7 @@ v10 is a major release requiring PHP 8.4+ and Laravel 12+. See the [upgrade guid
 
 * Update issue template by @AlexVanderbist in https://github.com/spatie/laravel-backup/pull/1916
 * Fix tests after #1901 by @erikn69 in https://github.com/spatie/laravel-backup/pull/1917
-* Bump actions/checkout from 4 to 5 by @dependabot[bot] in https://github.com/spatie/laravel-backup/pull/1915
+* Bump actions/checkout from 4 to 5 by @dependabot\[bot\] in https://github.com/spatie/laravel-backup/pull/1915
 * Fix phpstan message by @erikn69 in https://github.com/spatie/laravel-backup/pull/1919
 * Test PHP 8.5 by @erikn69 in https://github.com/spatie/laravel-backup/pull/1918
 * fix: rename excludeTables to exclude_tables by @IsraelOrtuno in https://github.com/spatie/laravel-backup/pull/1920
@@ -262,7 +274,7 @@ v10 is a major release requiring PHP 8.4+ and Laravel 12+. See the [upgrade guid
 
 * Update installation-and-setup.md by @justrau in https://github.com/spatie/laravel-backup/pull/1907
 * Standardize language folders to BCP 47 format (pt_BR, zh_CN, zh_TW) by @samuelterra22 in https://github.com/spatie/laravel-backup/pull/1913
-* Bump stefanzweifel/git-auto-commit-action from 5 to 6 by @dependabot[bot] in https://github.com/spatie/laravel-backup/pull/1910
+* Bump stefanzweifel/git-auto-commit-action from 5 to 6 by @dependabot\[bot\] in https://github.com/spatie/laravel-backup/pull/1910
 
 ### New Contributors
 
@@ -332,7 +344,7 @@ v10 is a major release requiring PHP 8.4+ and Laravel 12+. See the [upgrade guid
 * remove the `only()` from tests by @pxpm in https://github.com/spatie/laravel-backup/pull/1875
 * Include all supported databases by @SebKay in https://github.com/spatie/laravel-backup/pull/1876
 * Bump dependabot/fetch-metadata from 2.2.0 to 2.3.0 by @dependabot in https://github.com/spatie/laravel-backup/pull/1883
-* NotificationMailSenderConfig - remove redundant [ 'from' ] key  by @mho22 in https://github.com/spatie/laravel-backup/pull/1884
+* NotificationMailSenderConfig - remove redundant \[ 'from' \] key  by @mho22 in https://github.com/spatie/laravel-backup/pull/1884
 * Update Laravel & Spatie Backup Versions in introduction.md by @majdghithan in https://github.com/spatie/laravel-backup/pull/1886
 * Laravel 12 Support by @erikn69 in https://github.com/spatie/laravel-backup/pull/1889
 * Kazakh language support 🇰🇿 by @altynbek07 in https://github.com/spatie/laravel-backup/pull/1890
@@ -357,7 +369,7 @@ v10 is a major release requiring PHP 8.4+ and Laravel 12+. See the [upgrade guid
 ### What's Changed
 
 * Bump dependabot/fetch-metadata from 2.2.0 to 2.3.0 by @dependabot in https://github.com/spatie/laravel-backup/pull/1883
-* NotificationMailSenderConfig - remove redundant [ 'from' ] key  by @mho22 in https://github.com/spatie/laravel-backup/pull/1884
+* NotificationMailSenderConfig - remove redundant \[ 'from' \] key  by @mho22 in https://github.com/spatie/laravel-backup/pull/1884
 * Update Laravel & Spatie Backup Versions in introduction.md by @majdghithan in https://github.com/spatie/laravel-backup/pull/1886
 * Laravel 12 Support by @erikn69 in https://github.com/spatie/laravel-backup/pull/1889
 
@@ -384,8 +396,8 @@ v10 is a major release requiring PHP 8.4+ and Laravel 12+. See the [upgrade guid
 
 ### What's Changed
 
-* [DOCS] Update installation-and-setup.md by @altynbek07 in https://github.com/spatie/laravel-backup/pull/1874
-* [BUG] merge published config with package config by @pxpm in https://github.com/spatie/laravel-backup/pull/1873
+* \[DOCS\] Update installation-and-setup.md by @altynbek07 in https://github.com/spatie/laravel-backup/pull/1874
+* \[BUG\] merge published config with package config by @pxpm in https://github.com/spatie/laravel-backup/pull/1873
 
 ### New Contributors
 
@@ -481,7 +493,7 @@ v10 is a major release requiring PHP 8.4+ and Laravel 12+. See the [upgrade guid
 * Chore/ci updates by @Nielsvanpach in https://github.com/spatie/laravel-backup/pull/1798
 * Update documentation internal links by @dualklip in https://github.com/spatie/laravel-backup/pull/1801
 * Update installation-and-setup.md by @Geoffry304 in https://github.com/spatie/laravel-backup/pull/1807
-* [8.x] Only add the username property if it's not empty by @RVxLab in https://github.com/spatie/laravel-backup/pull/1829
+* \[8.x\] Only add the username property if it's not empty by @RVxLab in https://github.com/spatie/laravel-backup/pull/1829
 
 ### New Contributors
 
@@ -494,7 +506,7 @@ v10 is a major release requiring PHP 8.4+ and Laravel 12+. See the [upgrade guid
 
 ### What's Changed
 
-* [9.x] Fix empty string in `backup.notifications.discord.username` to fail sending a notification by @RVxLab in https://github.com/spatie/laravel-backup/pull/1821
+* \[9.x\] Fix empty string in `backup.notifications.discord.username` to fail sending a notification by @RVxLab in https://github.com/spatie/laravel-backup/pull/1821
 
 ### New Contributors
 
@@ -518,7 +530,7 @@ v10 is a major release requiring PHP 8.4+ and Laravel 12+. See the [upgrade guid
 
 ### What's Changed
 
-* [9.x] Add support for both single email string and array of email strings by @vrusua in https://github.com/spatie/laravel-backup/pull/1810
+* \[9.x\] Add support for both single email string and array of email strings by @vrusua in https://github.com/spatie/laravel-backup/pull/1810
 
 ### New Contributors
 
