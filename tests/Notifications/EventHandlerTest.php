@@ -1,5 +1,6 @@
 <?php
 
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Backup\BackupDestination\BackupDestinationFactory;
 use Spatie\Backup\Config\Config;
@@ -8,6 +9,8 @@ use Spatie\Backup\Events\BackupHasFailed;
 use Spatie\Backup\Exceptions\InvalidConfig;
 use Spatie\Backup\Notifications\Notifiable;
 use Spatie\Backup\Notifications\Notifications\BackupHasFailedNotification;
+use Spatie\Backup\Notifications\Notifications\UnhealthyBackupWasFoundNotification;
+use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays;
 use Spatie\Backup\Tests\TestSupport\Notifications\BackupHasFailedNotification as CustomBackupHasFailedNotification;
 
 beforeEach(function () {
@@ -18,6 +21,26 @@ it('will send a notification by default when a backup has failed', function () {
     fireBackupHasFailedEvent();
 
     Notification::assertSentTo(new Notifiable, BackupHasFailedNotification::class);
+});
+
+it('shows afternoon backup times in unhealthy backup notifications', function () {
+    $this->travelTo(Carbon::create(2026, 11, 18, 15, 0, 0));
+
+    config()->set('backup.monitor_backups.0.health_checks', [MaximumAgeInDays::class => 1]);
+
+    $this->createFileOnDisk('local', 'mysite/2026-11-16-14-30-00.zip', Carbon::create(2026, 11, 16, 14, 30, 0));
+
+    $this->artisan('backup:monitor')->assertExitCode(1);
+
+    Notification::assertSentTo(new Notifiable, UnhealthyBackupWasFoundNotification::class, function ($notification) {
+        $failureMessage = 'The latest backup made on 2026/11/16 14:30:00 is considered too old.';
+
+        expect((string) $notification->toMail()->render())->toContain($failureMessage);
+        expect($notification->toDiscord()->toArray()['embeds'][0]['title'])->toContain($failureMessage);
+        expect($notification->toWebhook()['failures'][0]['message'])->toBe($failureMessage);
+
+        return true;
+    });
 });
 
 it('will send a notification via the configured notification channels', function (array $expectedChannels) {
