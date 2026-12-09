@@ -2,8 +2,10 @@
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Event;
+use Spatie\Backup\BackupDestination\BackupDestination;
 use Spatie\Backup\Events\HealthyBackupWasFound;
 use Spatie\Backup\Events\UnhealthyBackupWasFound;
+use Spatie\Backup\Exceptions\InvalidHealthCheck;
 use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays;
 
 beforeEach(function () {
@@ -75,3 +77,11 @@ it('checks the maximum age without truncating days', function (int|float $days, 
     'shorthand configuration' => false,
     'named argument configuration' => true,
 ]);
+
+it('shows the time of the newest backup in 24-hour format when it is too old', function () {
+    $this->travelTo(Carbon::create(2026, 11, 18, 15, 0, 0));
+
+    $this->create1MbFileOnDisk('local', 'mysite/2026-11-16-14-30-00.zip', Carbon::create(2026, 11, 16, 14, 30, 0));
+
+    (new MaximumAgeInDays(1))->checkHealth(BackupDestination::create('local', 'mysite'));
+})->throws(InvalidHealthCheck::class, 'The latest backup made on 2026/11/16 14:30:00 is considered too old.');
