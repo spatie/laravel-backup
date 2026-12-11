@@ -1,5 +1,6 @@
 <?php
 
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
@@ -141,6 +142,34 @@ it('will never delete the newest backup', function () {
     $backupPaths->each(function (string $path) {
         Storage::disk('local')->assertMissing($path);
     });
+});
+
+it('keeps one weekly backup for an iso week that spans two years', function () {
+    $this->setNow(2021, 2, 1, 12);
+
+    $this->createFileOnDisk('local', 'mysite/newest.zip', now());
+    $this->createFileOnDisk('local', 'mysite/2020-12-29.zip', Carbon::create(2020, 12, 29, 12));
+    $this->createFileOnDisk('local', 'mysite/2021-01-02.zip', Carbon::create(2021, 1, 2, 12));
+
+    $this->artisan('backup:clean')->assertExitCode(0);
+
+    Storage::disk('local')->assertExists('mysite/2021-01-02.zip');
+    Storage::disk('local')->assertMissing('mysite/2020-12-29.zip');
+});
+
+it('does not treat iso weeks a year apart as the same week', function () {
+    config()->set('backup.cleanup.default_strategy.keep_weekly_backups_for_weeks', 60);
+
+    $this->setNow(2026, 1, 25, 12);
+
+    $this->createFileOnDisk('local', 'mysite/newest.zip', now());
+    $this->createFileOnDisk('local', 'mysite/2025-01-01.zip', Carbon::create(2025, 1, 1, 12));
+    $this->createFileOnDisk('local', 'mysite/2025-12-29.zip', Carbon::create(2025, 12, 29, 12));
+
+    $this->artisan('backup:clean')->assertExitCode(0);
+
+    Storage::disk('local')->assertExists('mysite/2025-01-01.zip');
+    Storage::disk('local')->assertExists('mysite/2025-12-29.zip');
 });
 
 it('should trigger the cleanup successful event', function () {
