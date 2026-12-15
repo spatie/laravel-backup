@@ -2,6 +2,20 @@
 
 All notable changes to `laravel-backup` will be documented in this file.
 
+## 10.5.3 - 2026-12-15
+
+### What changed
+
+Fixed weekly backup cleanup around New Year. Backups now use the ISO week-numbering year when grouped by week, preventing weeks a year apart from being combined and a backup that should be retained from being deleted.
+
+Cleanup now keeps only the newest backup in an ISO week that spans two calendar years. If backups on both sides of New Year were previously retained for the same ISO week, the older duplicate may be deleted on the next `backup:clean`, according to the weekly retention settings. Other retention periods, storage limits, and protection of the newest backup are unchanged.
+
+Regression tests cover December 29 through January 3, ISO week 53, and 52- and 60-week retention windows.
+
+Thanks to @manch1915 for the fix in https://github.com/spatie/laravel-backup/pull/1997.
+
+**Full changelog**: https://github.com/spatie/laravel-backup/compare/10.5.2...10.5.3
+
 ## 10.5.2 - 2026-12-09
 
 ### What changed
