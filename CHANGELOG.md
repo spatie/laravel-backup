@@ -2,6 +2,18 @@
 
 All notable changes to `laravel-backup` will be documented in this file.
 
+## 10.5.4 - 2026-12-15
+
+### What changed
+
+Corrected the Turkish backup notification wording, including cleanup success messages, backup health messages, and storage-limit warnings. The messages now use natural word order and consistent backup terminology.
+
+All 34 translation keys and their placeholders remain unchanged. Backup, cleanup, and monitoring behavior is unchanged.
+
+Thanks to @Asimmirzac (Asım Mirza Çiftler) for the contribution in https://github.com/spatie/laravel-backup/pull/1993.
+
+**Full changelog**: https://github.com/spatie/laravel-backup/compare/10.5.3...10.5.4
+
 ## 10.5.3 - 2026-12-15
 
 ### What changed
