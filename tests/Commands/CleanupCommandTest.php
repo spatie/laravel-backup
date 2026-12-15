@@ -157,10 +157,42 @@ it('keeps one weekly backup for an iso week that spans two years', function () {
     Storage::disk('local')->assertMissing('mysite/2020-12-29.zip');
 });
 
-it('does not treat iso weeks a year apart as the same week', function () {
-    config()->set('backup.cleanup.default_strategy.keep_weekly_backups_for_weeks', 60);
+it('keeps the newest backup in each iso week around new year', function (int $year, array $retainedDates) {
+    $this->setNow($year + 1, 2, 1, 12);
 
-    $this->setNow(2026, 1, 25, 12);
+    $this->createFileOnDisk('local', 'mysite/newest.zip', now());
+
+    $date = Carbon::create($year, 12, 29, 12);
+    $backupPaths = [];
+
+    for ($day = 0; $day < 6; $day++) {
+        $backupPaths[] = $this->createFileOnDisk('local', "mysite/{$date->toDateString()}.zip", $date);
+
+        $date->addDay();
+    }
+
+    $this->artisan('backup:clean')->assertExitCode(0);
+
+    $expectedPaths = array_map(fn (string $date) => "mysite/{$date}.zip", $retainedDates);
+    $expectedPaths[] = 'mysite/newest.zip';
+
+    Storage::disk('local')->assertExists($expectedPaths);
+    Storage::disk('local')->assertMissing(array_values(array_diff($backupPaths, $expectedPaths)));
+})->with([
+    'Monday starts week one in December' => [2014, ['2015-01-03']],
+    'Tuesday starts in week 53' => [2015, ['2016-01-03']],
+    'Thursday ends on Sunday' => [2016, ['2017-01-01', '2017-01-03']],
+    'Friday crosses into week one' => [2017, ['2017-12-31', '2018-01-03']],
+    'Saturday crosses into week one in December' => [2018, ['2018-12-30', '2019-01-03']],
+    'Sunday precedes week one in December' => [2019, ['2019-12-29', '2020-01-03']],
+    'Tuesday starts in week 53 of 2020' => [2020, ['2021-01-03']],
+    'Wednesday includes December 31 and January 1 in week 53' => [2026, ['2027-01-03']],
+]);
+
+it('does not treat iso weeks a year apart as the same week', function (int $weeks) {
+    config()->set('backup.cleanup.default_strategy.keep_weekly_backups_for_weeks', $weeks);
+
+    $this->setNow(2026, 1, 22, 12);
 
     $this->createFileOnDisk('local', 'mysite/newest.zip', now());
     $this->createFileOnDisk('local', 'mysite/2025-01-01.zip', Carbon::create(2025, 1, 1, 12));
@@ -170,7 +202,8 @@ it('does not treat iso weeks a year apart as the same week', function () {
 
     Storage::disk('local')->assertExists('mysite/2025-01-01.zip');
     Storage::disk('local')->assertExists('mysite/2025-12-29.zip');
-});
+    Storage::disk('local')->assertExists('mysite/newest.zip');
+})->with([52, 60]);
 
 it('should trigger the cleanup successful event', function () {
     $this->artisan('backup:clean')->assertExitCode(0);
