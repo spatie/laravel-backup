@@ -89,14 +89,12 @@ class Manifest implements Countable
 
     public function count(): int
     {
-        $file = new SplFileObject($this->manifestPath, 'r');
+        $count = 0;
 
-        if ($file->getSize() === 0) {
-            return 0;
+        foreach ($this->files() as $file) {
+            $count++;
         }
 
-        $file->seek(PHP_INT_MAX);
-
-        return $file->key();
+        return $count;
     }
 }
