@@ -2,6 +2,18 @@
 
 All notable changes to `laravel-backup` will be documented in this file.
 
+## 10.5.5 - 2026-12-16
+
+### What changed
+
+Manifest counts now use the same entries as the backup's file iterator. This fixes backups incorrectly stopping with "There are no files to be backed up" when a userland stream wrapper serves `file://`.
+
+Counting keeps memory bounded as manifests grow. Regression tests cover empty, single-entry and multi-chunk manifests, and verify that the test wrapper restores PHP's native file wrapper after successful and throwing callbacks.
+
+Thanks to @LeFrenchie for the fix in https://github.com/spatie/laravel-backup/pull/1994.
+
+**Full changelog**: https://github.com/spatie/laravel-backup/compare/10.5.4...10.5.5
+
 ## 10.5.4 - 2026-12-15
 
 ### What changed
