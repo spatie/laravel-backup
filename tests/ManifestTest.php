@@ -49,13 +49,39 @@ test('an array of files can be added to it', function () {
     expect($this->manifest)->toHaveCount(count($testFiles));
 });
 
-it('counts its files when a userland stream wrapper serves file://', function () {
-    $testFiles = getManifestTestFiles();
+it('counts its files when a userland stream wrapper serves file://', function (int $numberOfFiles) {
+    $testFiles = [];
+
+    for ($index = 0; $index < $numberOfFiles; $index++) {
+        $testFiles[] = $this->getStubDirectory()."/file{$index}.txt";
+    }
 
     $this->manifest->addFiles($testFiles);
 
     expect(ChunkedFileStreamWrapper::wrap(fn () => $this->manifest->count()))->toBe(count($testFiles));
-});
+
+    expect(iterator_to_array($this->manifest->files()))->toBe($testFiles);
+})->with([0, 1, 3, 10000]);
+
+it('restores the native file wrapper after the callback finishes', function (bool $throws) {
+    try {
+        ChunkedFileStreamWrapper::wrap(function () use ($throws) {
+            if ($throws) {
+                throw new RuntimeException('Callback failed');
+            }
+        });
+    } catch (RuntimeException $exception) {
+        expect($exception->getMessage())->toBe('Callback failed');
+    }
+
+    $handle = fopen($this->pathToManifest, 'r');
+
+    try {
+        expect(stream_get_meta_data($handle)['wrapper_type'])->toBe('plainfile');
+    } finally {
+        fclose($handle);
+    }
+})->with([false, true]);
 
 it('will not add an empty path', function () {
     $this->manifest->addFiles('');
