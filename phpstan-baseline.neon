@@ -43,12 +43,6 @@ parameters:
 			path: src/Tasks/Backup/Manifest.php
 
 		-
-			message: '#^Method Spatie\\Backup\\Tasks\\Backup\\Manifest\:\:files\(\) return type has no value type specified in iterable type array\|Generator\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Tasks/Backup/Manifest.php
-
-		-
 			message: '#^Method Spatie\\Backup\\Tasks\\Backup\\Zip\:\:add\(\) has parameter \$files with no value type specified in iterable type iterable\.$#'
 			identifier: missingType.iterableValue
 			count: 1
