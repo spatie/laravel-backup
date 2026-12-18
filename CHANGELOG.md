@@ -2,6 +2,20 @@
 
 All notable changes to `laravel-backup` will be documented in this file.
 
+## 10.5.6 - 2026-12-18
+
+### What changed
+
+Fixed monthly and yearly backup-retention boundaries when subtracting months or years would produce an invalid date. Cleanup now stops at the last valid day of the target month instead of overflowing into the next month.
+
+This prevents cleanup from deleting the June 30 backup in the reported monthly-retention case, and from expiring a February 28 backup a day early when counting back from February 29. On affected dates, cleanup may keep a different backup for a month or year than earlier versions did. Retention on dates without overflow, ISO-week grouping around New Year, and protection of the newest backup are unchanged.
+
+Also removed an obsolete PHPStan baseline entry that caused static analysis to fail. No Actions policy changed.
+
+Thanks to @codemaster844 for the fix in https://github.com/spatie/laravel-backup/pull/1999.
+
+**Full changelog**: https://github.com/spatie/laravel-backup/compare/10.5.5...10.5.6
+
 ## 10.5.5 - 2026-12-16
 
 ### What changed
