@@ -205,6 +205,37 @@ it('does not treat iso weeks a year apart as the same week', function (int $week
     Storage::disk('local')->assertExists('mysite/newest.zip');
 })->with([52, 60]);
 
+it('keeps a backup on the last day of the month before a monthly period that would overflow', function () {
+    // The weekly period ends on 2016-10-31, four months earlier is 2016-06-30, not 2016-07-01.
+    $this->setNow(2017, 1, 18, 22);
+
+    $this->createFileOnDisk('local', 'mysite/newest.zip', now());
+    $this->createFileOnDisk('local', 'mysite/2016-06-30.zip', Carbon::create(2016, 6, 30, 12));
+    $this->createFileOnDisk('local', 'mysite/2016-07-01.zip', Carbon::create(2016, 7, 1, 12));
+    $this->createFileOnDisk('local', 'mysite/2016-07-31.zip', Carbon::create(2016, 7, 31, 12));
+
+    $this->artisan('backup:clean')->assertExitCode(0);
+
+    Storage::disk('local')->assertExists([
+        'mysite/newest.zip',
+        'mysite/2016-06-30.zip',
+        'mysite/2016-07-31.zip',
+    ]);
+    Storage::disk('local')->assertMissing('mysite/2016-07-01.zip');
+});
+
+it('keeps a yearly backup when the monthly period ends on february 29th', function () {
+    // The monthly period ends on 2016-02-29, two years earlier is 2014-02-28, not 2014-03-01.
+    $this->setNow(2016, 9, 16, 22);
+
+    $this->createFileOnDisk('local', 'mysite/newest.zip', now());
+    $this->createFileOnDisk('local', 'mysite/2014-02-28.zip', Carbon::create(2014, 2, 28, 23));
+
+    $this->artisan('backup:clean')->assertExitCode(0);
+
+    Storage::disk('local')->assertExists('mysite/2014-02-28.zip');
+});
+
 it('should trigger the cleanup successful event', function () {
     $this->artisan('backup:clean')->assertExitCode(0);
 

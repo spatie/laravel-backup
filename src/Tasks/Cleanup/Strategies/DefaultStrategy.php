@@ -59,13 +59,13 @@ class DefaultStrategy extends CleanupStrategy
         $monthly = new Period(
             $weekly->endDate(),
             $weekly->endDate()
-                ->subMonths($strategy->keepMonthlyBackupsForMonths)
+                ->subMonthsNoOverflow($strategy->keepMonthlyBackupsForMonths)
         );
 
         $yearly = new Period(
             $monthly->endDate(),
             $monthly->endDate()
-                ->subYears($strategy->keepYearlyBackupsForYears)
+                ->subYearsNoOverflow($strategy->keepYearlyBackupsForYears)
         );
 
         return collect([
