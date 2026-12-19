@@ -1,11 +1,14 @@
 <?php
 
 use Carbon\Carbon;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
+use Mockery;
+use Spatie\Backup\Events\CleanupHasFailed;
 use Spatie\Backup\Events\CleanupWasSuccessful;
 use Spatie\Backup\Tests\TestSupport\FakeCleanupStrategy;
 
@@ -28,6 +31,28 @@ it('can remove old backups until using less than maximum storage', function () {
     Storage::disk('local')->assertExists('mysite/test2.zip');
     Storage::disk('local')->assertMissing('mysite/test3.zip');
     Storage::disk('local')->assertMissing('mysite/test4.zip');
+});
+
+it('fails instead of looping forever when a backup cannot be deleted', function () {
+    config()->set('backup.cleanup.default_strategy.delete_oldest_backups_when_using_more_megabytes_than', 2);
+    $this->create1MbFileOnDisk('local', 'mysite/test1.zip', now()->subDays(1));
+    $this->create1MbFileOnDisk('local', 'mysite/test2.zip', now()->subDays(2));
+    $this->create1MbFileOnDisk('local', 'mysite/test3.zip', now()->subDays(3));
+    $this->create1MbFileOnDisk('local', 'mysite/test4.zip', now()->subDays(4));
+
+    $realDisk = Storage::disk('local');
+    $disk = Mockery::mock(FilesystemAdapter::class);
+    $disk->shouldReceive('delete')->andReturnFalse();
+    $disk->shouldReceive('allFiles')->andReturnUsing(fn ($directory = null) => $realDisk->allFiles($directory));
+    $disk->shouldReceive('size')->andReturnUsing(fn ($path) => $realDisk->size($path));
+    $disk->shouldReceive('lastModified')->andReturnUsing(fn ($path) => $realDisk->lastModified($path));
+    $disk->shouldReceive('exists')->andReturnUsing(fn ($path) => $realDisk->exists($path));
+    $disk->shouldReceive('files')->andReturnUsing(fn ($directory = null) => $realDisk->files($directory));
+    Storage::set('local', $disk);
+
+    $this->artisan('backup:clean')->assertExitCode(1);
+
+    Event::assertDispatched(CleanupHasFailed::class);
 });
 
 it('does not delete retained backups to account for already expired storage', function () {

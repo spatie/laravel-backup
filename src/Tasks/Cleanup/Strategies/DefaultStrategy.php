@@ -4,6 +4,7 @@ namespace Spatie\Backup\Tasks\Cleanup\Strategies;
 
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use RuntimeException;
 use Spatie\Backup\BackupDestination\Backup;
 use Spatie\Backup\BackupDestination\BackupCollection;
 use Spatie\Backup\Tasks\Cleanup\CleanupStrategy;
@@ -109,7 +110,12 @@ class DefaultStrategy extends CleanupStrategy
         }
 
         while ($this->shouldRemoveOldestBackup($backups, $maximumSize)) {
-            $backups->oldest()->delete();
+            $backup = $backups->oldest();
+            $backup->delete();
+
+            if ($backup->exists()) {
+                throw new RuntimeException('Failed to delete backup: ' . $backup->path());
+            }
 
             $backups = $backups->filter(fn (Backup $backup) => $backup->exists());
         }
