@@ -2,6 +2,18 @@
 
 All notable changes to `laravel-backup` will be documented in this file.
 
+## 10.5.7 - 2026-12-21
+
+### What changed
+
+Fixed an infinite loop in `backup:clean` when storage exceeds the configured limit and the disk cannot delete the oldest backup. Cleanup now stops with a failure exit code and an error naming the backup, and dispatches the existing `CleanupHasFailed` event and notification. Configured retries and `--disable-notifications` still apply.
+
+Successful cleanup keeps the same backups as before. The retention fixes in 10.5.6 and the ISO-week grouping fix remain unchanged, and cleanup still protects the newest backup.
+
+Thanks to @mdabdullajobayer for the fix in https://github.com/spatie/laravel-backup/pull/2001. Fixes https://github.com/spatie/laravel-backup/issues/2000.
+
+**Full changelog**: https://github.com/spatie/laravel-backup/compare/10.5.6...10.5.7
+
 ## 10.5.6 - 2026-12-18
 
 ### What changed
