@@ -114,7 +114,7 @@ class DefaultStrategy extends CleanupStrategy
             $backup->delete();
 
             if ($backup->exists()) {
-                throw new RuntimeException('Failed to delete backup: ' . $backup->path());
+                throw new RuntimeException('Failed to delete backup: '.$backup->path());
             }
 
             $backups = $backups->filter(fn (Backup $backup) => $backup->exists());

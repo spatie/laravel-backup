@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
-use Mockery;
 use Spatie\Backup\Events\CleanupHasFailed;
 use Spatie\Backup\Events\CleanupWasSuccessful;
 use Spatie\Backup\Tests\TestSupport\FakeCleanupStrategy;
@@ -50,9 +49,22 @@ it('fails instead of looping forever when a backup cannot be deleted', function 
     $disk->shouldReceive('files')->andReturnUsing(fn ($directory = null) => $realDisk->files($directory));
     Storage::set('local', $disk);
 
-    $this->artisan('backup:clean')->assertExitCode(1);
+    $this->artisan('backup:clean')
+        ->expectsOutputToContain('Cleanup failed because: Failed to delete backup: mysite/test4.zip')
+        ->assertExitCode(1);
 
-    Event::assertDispatched(CleanupHasFailed::class);
+    Event::assertDispatched(CleanupHasFailed::class, fn (CleanupHasFailed $event) => $event->diskName === 'local'
+        && $event->backupName === 'mysite'
+        && $event->exception->getMessage() === 'Failed to delete backup: mysite/test4.zip'
+    );
+    Event::assertNotDispatched(CleanupWasSuccessful::class);
+
+    expect($realDisk->allFiles('mysite'))->toEqual([
+        'mysite/test1.zip',
+        'mysite/test2.zip',
+        'mysite/test3.zip',
+        'mysite/test4.zip',
+    ]);
 });
 
 it('does not delete retained backups to account for already expired storage', function () {
