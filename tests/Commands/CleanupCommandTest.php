@@ -24,12 +24,23 @@ it('can remove old backups until using less than maximum storage', function () {
     $this->create1MbFileOnDisk('local', 'mysite/test3.zip', now()->subDays(3));
     $this->create1MbFileOnDisk('local', 'mysite/test4.zip', now()->subDays(4));
 
+    $warnings = [];
+    backupLogger()->onMessage(function (string $level, string $message) use (&$warnings) {
+        if ($level === 'warning') {
+            $warnings[] = $message;
+        }
+    });
+
     $this->artisan('backup:clean')->assertExitCode(0);
 
     Storage::disk('local')->assertExists('mysite/test1.zip');
     Storage::disk('local')->assertExists('mysite/test2.zip');
     Storage::disk('local')->assertMissing('mysite/test3.zip');
     Storage::disk('local')->assertMissing('mysite/test4.zip');
+
+    expect($warnings)->toBe([
+        'Deleted 2 backups because the backups used more than the 2 MB limit. Increase `delete_oldest_backups_when_using_more_megabytes_than` to keep more backups.',
+    ]);
 });
 
 it('fails instead of looping forever when a backup cannot be deleted', function () {
@@ -73,11 +84,20 @@ it('does not delete retained backups to account for already expired storage', fu
     $this->create1MbFileOnDisk('local', 'mysite/retained.zip', now()->subDays(2));
     $this->create1MbFileOnDisk('local', 'mysite/expired.zip', now()->subYears(10));
 
+    $warnings = [];
+    backupLogger()->onMessage(function (string $level, string $message) use (&$warnings) {
+        if ($level === 'warning') {
+            $warnings[] = $message;
+        }
+    });
+
     $this->artisan('backup:clean')->assertExitCode(0);
 
     Storage::disk('local')->assertExists('mysite/newest.zip');
     Storage::disk('local')->assertExists('mysite/retained.zip');
     Storage::disk('local')->assertMissing('mysite/expired.zip');
+
+    expect($warnings)->toBe([]);
 });
 
 it('can remove old backups from the backup directory', function () {
@@ -355,7 +375,9 @@ it('can cleanup with specified configuration', function () {
     $this->create1MbFileOnDisk('local', 'mysite/test2.zip', now()->subDays(2));
     $this->create1MbFileOnDisk('local', 'mysite/test3.zip', now()->subDays(3));
 
-    $this->artisan('backup:clean', ['--config' => 'backup'])->assertExitCode(0);
+    $this->artisan('backup:clean', ['--config' => 'backup'])
+        ->expectsOutputToContain('Deleted 1 backup because the backups used more than the 2 MB limit.')
+        ->assertExitCode(0);
 
     Storage::disk('local')->assertExists('mysite/test1.zip');
     Storage::disk('local')->assertExists('mysite/test2.zip');

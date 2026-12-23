@@ -4,6 +4,7 @@ namespace Spatie\Backup\Tasks\Cleanup\Strategies;
 
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Spatie\Backup\BackupDestination\Backup;
 use Spatie\Backup\BackupDestination\BackupCollection;
@@ -109,6 +110,8 @@ class DefaultStrategy extends CleanupStrategy
             return;
         }
 
+        $deletedBackups = 0;
+
         while ($this->shouldRemoveOldestBackup($backups, $maximumSize)) {
             $backup = $backups->oldest();
             $backup->delete();
@@ -117,8 +120,18 @@ class DefaultStrategy extends CleanupStrategy
                 throw new RuntimeException('Failed to delete backup: '.$backup->path());
             }
 
+            $deletedBackups++;
+
             $backups = $backups->filter(fn (Backup $backup) => $backup->exists());
         }
+
+        if ($deletedBackups === 0) {
+            return;
+        }
+
+        $backupsWord = Str::plural('backup', $deletedBackups);
+
+        backupLogger()->warn("Deleted {$deletedBackups} {$backupsWord} because the backups used more than the {$maximumSize} MB limit. Increase `delete_oldest_backups_when_using_more_megabytes_than` to keep more backups.");
     }
 
     protected function shouldRemoveOldestBackup(BackupCollection $backups, int $maximumSizeInMB): bool
