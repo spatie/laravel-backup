@@ -82,7 +82,7 @@ class Manifest implements Countable
             $filePath = $file->fgets();
 
             if (! empty($filePath)) {
-                yield trim($filePath);
+                yield rtrim($filePath, "\r\n");
             }
         }
     }
