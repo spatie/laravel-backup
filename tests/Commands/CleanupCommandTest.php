@@ -375,7 +375,9 @@ it('can cleanup with specified configuration', function () {
     $this->create1MbFileOnDisk('local', 'mysite/test2.zip', now()->subDays(2));
     $this->create1MbFileOnDisk('local', 'mysite/test3.zip', now()->subDays(3));
 
-    $this->artisan('backup:clean', ['--config' => 'backup'])->assertExitCode(0);
+    $this->artisan('backup:clean', ['--config' => 'backup'])
+        ->expectsOutputToContain('Deleted 1 backup because the backups used more than the 2 MB limit.')
+        ->assertExitCode(0);
 
     Storage::disk('local')->assertExists('mysite/test1.zip');
     Storage::disk('local')->assertExists('mysite/test2.zip');

@@ -84,7 +84,7 @@ older than those covered by rule #2
 - Rule #5: it'll only keep yearly backups for the number of years specified in `keepYearlyBackupsForYears` for all backups older than those covered by rule #4
 - Rule #6: it will start deleting old backups until the volume of storage used is lower than the amount specified in `deleteOldestBackupsWhenUsingMoreMegabytesThan`.
 
-Rule #6 can delete backups that rules #2 to #5 would keep. When it deletes any, the cleanup logs a warning with the number of backups it deleted.
+Rule #6 can delete backups that rules #2 to #5 would keep. When it deletes any, the cleanup logs a warning with the number of backups it deleted and the configured storage limit. The newest backup is still kept, even when it alone exceeds the limit.
 
 Of course the numbers used in the default configuration can be adjusted to suit your own needs.
 
