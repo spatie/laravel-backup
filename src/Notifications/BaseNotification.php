@@ -7,13 +7,23 @@ use Illuminate\Support\Collection;
 use Spatie\Backup\BackupDestination\BackupDestination;
 use Spatie\Backup\Config\Config;
 use Spatie\Backup\Helpers\Format;
+use Spatie\Backup\Notifications\Notifications\BackupWasSuccessfulNotification;
+use Spatie\Backup\Notifications\Notifications\CleanupWasSuccessfulNotification;
+use Spatie\Backup\Notifications\Notifications\HealthyBackupWasFoundNotification;
 
 abstract class BaseNotification extends Notification
 {
     /** @return array<string, string> */
     public function via(): array
     {
-        $notificationChannels = $this->config()->notifications->notifications[static::class] ?? [];
+        $notifications = $this->config()->notifications->notifications;
+
+        $notificationChannels = match (static::class) {
+            BackupWasSuccessfulNotification::class,
+            CleanupWasSuccessfulNotification::class,
+            HealthyBackupWasFoundNotification::class => $notifications[static::class] ?? [],
+            default => $notifications[static::class],
+        };
 
         return array_filter($notificationChannels);
     }
