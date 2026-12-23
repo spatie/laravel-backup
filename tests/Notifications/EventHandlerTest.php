@@ -2,6 +2,7 @@
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Backup\BackupDestination\BackupDestinationFactory;
 use Spatie\Backup\Config\Config;
 use Spatie\Backup\Config\NotificationMailConfig;
@@ -94,7 +95,9 @@ it('will send a custom notification class when configured', function () {
     Notification::assertNotSentTo(new Notifiable, BackupHasFailedNotification::class);
 });
 
-it('will not send a notification that has been removed from the config', function () {
+it('will back up and clean every disk when success notifications are removed from the config', function () {
+    $this->setNow(2026, 12, 23, 10);
+
     $notifications = config('backup.notifications.notifications');
 
     unset($notifications[BackupWasSuccessfulNotification::class]);
@@ -103,11 +106,24 @@ it('will not send a notification that has been removed from the config', functio
     config()->set('backup.notifications.notifications', $notifications);
     config()->set('backup.backup.source.files.include', [$this->getStubDirectory()]);
     config()->set('backup.backup.source.databases', []);
+    config()->set('backup.backup.destination.disks', ['local', 'secondLocal']);
 
     Config::rebind();
 
     $this->artisan('backup:run', ['--only-files' => true])->assertExitCode(0);
+
+    foreach (['local', 'secondLocal'] as $disk) {
+        Storage::disk($disk)->assertExists('mysite/2026-12-23-10-00-00.zip');
+
+        $this->createFileOnDisk($disk, 'mysite/expired.zip', now()->subYears(10));
+    }
+
     $this->artisan('backup:clean')->assertExitCode(0);
+
+    foreach (['local', 'secondLocal'] as $disk) {
+        Storage::disk($disk)->assertExists('mysite/2026-12-23-10-00-00.zip');
+        Storage::disk($disk)->assertMissing('mysite/expired.zip');
+    }
 
     Notification::assertNothingSent();
 });
