@@ -125,6 +125,17 @@ it('fails rather than silently truncating the manifest when storage is full', fu
     expect(fn () => @$this->manifest->addFiles('cannot be written'))->toThrow(RuntimeException::class);
 })->skip(! file_exists('/dev/full'), 'Requires a full device');
 
+it('keeps spaces and tabs that are part of a file name', function () {
+    $testFiles = [
+        $this->getTempDirectory().'/contract.pdf ',
+        $this->getTempDirectory()."/scan.jpg\t",
+    ];
+
+    $this->manifest->addFiles($testFiles);
+
+    expect(iterator_to_array($this->manifest->files()))->toBe($testFiles);
+});
+
 it('can return a generator to loop over all the files in the manifest', function () {
     $testFiles = getManifestTestFiles();
 
