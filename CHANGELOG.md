@@ -2,6 +2,17 @@
 
 All notable changes to `laravel-backup` will be documented in this file.
 
+## 10.6.0 - 2026-12-23
+
+### What's changed
+
+- Preserve spaces and tabs at the end of file names when reading the backup manifest, so those files are included in the archive. Thanks to @arnavsharma93 in https://github.com/spatie/laravel-backup/pull/2005. Fixes https://github.com/spatie/laravel-backup/issues/2004.
+- Respect `false` for dump options backed by parameterless methods, such as `do_not_create_tables`, `do_not_dump_data`, and `use_single_transaction`. These options no longer accidentally remove table definitions or data from a dump. Methods that accept a value still receive `false`. Thanks to @arnavsharma93 in https://github.com/spatie/laravel-backup/pull/2007. Fixes https://github.com/spatie/laravel-backup/issues/2006.
+- Treat existing exclusion paths literally before expanding glob patterns. Backup names such as `Shop [staging]` now exclude their destination directory correctly, preventing previous archives from being included in new backups. Thanks to @arnavsharma93 in https://github.com/spatie/laravel-backup/pull/2009. Fixes https://github.com/spatie/laravel-backup/issues/2008.
+- Log a warning when the storage limit deletes backups, including the number deleted and the configured MB limit. Retention rules, successful cleanup exit codes, and protection of the newest backup are unchanged. Thanks to @mattiasgeniar in https://github.com/spatie/laravel-backup/pull/2010.
+
+**Full changelog**: https://github.com/spatie/laravel-backup/compare/10.5.8...10.6.0
+
 ## 10.5.8 - 2026-12-23
 
 ### What changed
