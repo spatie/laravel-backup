@@ -9,6 +9,8 @@ use Spatie\Backup\Events\BackupHasFailed;
 use Spatie\Backup\Exceptions\InvalidConfig;
 use Spatie\Backup\Notifications\Notifiable;
 use Spatie\Backup\Notifications\Notifications\BackupHasFailedNotification;
+use Spatie\Backup\Notifications\Notifications\BackupWasSuccessfulNotification;
+use Spatie\Backup\Notifications\Notifications\CleanupWasSuccessfulNotification;
 use Spatie\Backup\Notifications\Notifications\UnhealthyBackupWasFoundNotification;
 use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays;
 use Spatie\Backup\Tests\TestSupport\Notifications\BackupHasFailedNotification as CustomBackupHasFailedNotification;
@@ -90,6 +92,24 @@ it('will send a custom notification class when configured', function () {
 
     Notification::assertSentTo(new Notifiable, CustomBackupHasFailedNotification::class);
     Notification::assertNotSentTo(new Notifiable, BackupHasFailedNotification::class);
+});
+
+it('will not send a notification that has been removed from the config', function () {
+    $notifications = config('backup.notifications.notifications');
+
+    unset($notifications[BackupWasSuccessfulNotification::class]);
+    unset($notifications[CleanupWasSuccessfulNotification::class]);
+
+    config()->set('backup.notifications.notifications', $notifications);
+    config()->set('backup.backup.source.files.include', [$this->getStubDirectory()]);
+    config()->set('backup.backup.source.databases', []);
+
+    Config::rebind();
+
+    $this->artisan('backup:run', ['--only-files' => true])->assertExitCode(0);
+    $this->artisan('backup:clean')->assertExitCode(0);
+
+    Notification::assertNothingSent();
 });
 
 it('will accept a single email address', function () {

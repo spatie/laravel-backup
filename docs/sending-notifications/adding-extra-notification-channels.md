@@ -43,7 +43,7 @@ class BackupHasFailedNotification extends BaseNotification
 }
 ```
 
-note that the class name should be the same name as the base notification that you want to send otherwise an error will occur
+note that the class name should be the same name as the base notification that you want to send, otherwise it will not be sent
 
 ### 3. Register your custom notification in the config file
 

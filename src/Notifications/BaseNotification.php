@@ -13,7 +13,7 @@ abstract class BaseNotification extends Notification
     /** @return array<string, string> */
     public function via(): array
     {
-        $notificationChannels = $this->config()->notifications->notifications[static::class];
+        $notificationChannels = $this->config()->notifications->notifications[static::class] ?? [];
 
         return array_filter($notificationChannels);
     }
