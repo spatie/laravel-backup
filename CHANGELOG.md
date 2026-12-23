@@ -2,6 +2,18 @@
 
 All notable changes to `laravel-backup` will be documented in this file.
 
+## 10.5.8 - 2026-12-23
+
+### What changed
+
+Fixed false failures when `BackupWasSuccessfulNotification` or `CleanupWasSuccessfulNotification` is removed from the notification config. Backup and cleanup now finish successfully and process all configured disks. Removing `HealthyBackupWasFoundNotification` also disables that notification without failing monitoring.
+
+Missing or misspelled failure notification entries still raise an error. To disable a failure notification, set its channel list to `[]` explicitly. Configured notification channels and custom notification class resolution remain unchanged.
+
+Thanks to @arnavsharma93 for the fix in https://github.com/spatie/laravel-backup/pull/2003. Fixes https://github.com/spatie/laravel-backup/issues/2002.
+
+**Full changelog**: https://github.com/spatie/laravel-backup/compare/10.5.7...10.5.8
+
 ## 10.5.7 - 2026-12-21
 
 ### What changed
