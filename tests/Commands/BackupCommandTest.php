@@ -506,21 +506,27 @@ it('can use different compression methods for backup file', function () {
     $zip->close();
 });
 
-it('excludes the previous local backups from the backup', function () {
+it('excludes the previous local backups from the backup', function (string $backupName) {
+    config()->set('backup.backup.name', $backupName);
+    config()->set('backup.backup.source.files.include', [$this->getDiskRootPath('local')]);
+
+    Storage::disk('local')->put('keep.txt', 'keep');
+
     $this->date = Carbon::create('2016', 1, 1, 20, 1, 1);
     Carbon::setTestNow($this->date);
-    $this->expectedZipPath = 'mysite/2016-01-01-20-01-01.zip';
+    $this->expectedZipPath = "{$backupName}/2016-01-01-20-01-01.zip";
 
     $this->artisan('backup:run --only-files')->assertExitCode(0);
 
     $this->date = Carbon::create('2016', 1, 1, 21, 1, 1);
     Carbon::setTestNow($this->date);
-    $this->expectedZipPath = 'mysite/2016-01-01-21-01-01.zip';
+    $this->expectedZipPath = "{$backupName}/2016-01-01-21-01-01.zip";
 
     $this->artisan('backup:run --only-files')->assertExitCode(0);
 
+    $this->assertFileExistsInZip('local', $this->expectedZipPath, 'keep.txt');
     $this->assertFileDoesntExistsInZip('local', $this->expectedZipPath, '2016-01-01-20-01-01.zip');
-});
+})->with(['mysite', 'Shop [staging]']);
 
 it('should try again after encountering an exception when using the tries argument', function () {
     // Use an invalid dbname to trigger failure

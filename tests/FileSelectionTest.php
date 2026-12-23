@@ -85,6 +85,22 @@ it('can exclude files with wildcards from a given subdirectory', function () {
     assertSameArray($testFiles, $selectedFiles);
 });
 
+it('can exclude an existing path that contains square brackets', function () {
+    $this->initializeTempDirectory();
+    $root = $this->getTempDirectory();
+    mkdir("{$root}/Shop [staging]");
+    mkdir("{$root}/Shop s");
+    file_put_contents("{$root}/Shop [staging]/backup.zip", 'backup');
+    file_put_contents("{$root}/Shop s/keep.txt", 'keep');
+    file_put_contents("{$root}/keep.txt", 'keep');
+
+    $selection = (new FileSelection($root))->excludeFilesFrom("{$root}/Shop [staging]");
+
+    expect(iterator_to_array($selection->selectedFiles(), false))
+        ->toContain("{$root}/keep.txt", "{$root}/Shop s/keep.txt")
+        ->not->toContain("{$root}/Shop [staging]/backup.zip");
+});
+
 it('can select files from multiple directories', function () {
     $fileSelection = (new FileSelection([
         $this->sourceDirectory.'/directory1/directory1',

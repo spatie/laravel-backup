@@ -181,6 +181,10 @@ class FileSelection
     /** @return array<string> */
     protected function getMatchingPaths(string $path): array
     {
+        if (@file_exists($path)) {
+            return [$path];
+        }
+
         if ($this->canUseGlobBrace($path)) {
             $result = @glob(str_replace('*', '{.[!.],}*', $path), GLOB_BRACE);
 
