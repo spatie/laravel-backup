@@ -49,7 +49,7 @@ class Backup
 
                 $this->cachedDate = Carbon::createFromFormat(BackupJob::FILENAME_FORMAT, $basename);
             } catch (InvalidArgumentException) {
-                $this->cachedDate = Carbon::createFromTimestamp($this->disk->lastModified($this->path));
+                $this->cachedDate = Carbon::createFromTimestamp($this->disk->lastModified($this->path), date_default_timezone_get());
             }
         }
 
