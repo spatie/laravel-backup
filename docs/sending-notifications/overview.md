@@ -80,3 +80,7 @@ This is the portion of the configuration that will determine when and how notifi
         ],
     ],
 ```
+
+To disable a notification, set its channel list to `[]`. You can also remove the entries for `BackupWasSuccessfulNotification`, `CleanupWasSuccessfulNotification`, and `HealthyBackupWasFoundNotification` to disable those notifications without affecting backup, cleanup, or monitoring commands.
+
+Failure notifications require an entry in the config. Removing or misspelling the entry for `BackupHasFailedNotification`, `CleanupHasFailedNotification`, or `UnhealthyBackupWasFoundNotification` still raises an error when that notification is sent. Use `[]` to turn off a failure notification explicitly.

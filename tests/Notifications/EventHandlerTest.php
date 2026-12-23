@@ -1,14 +1,22 @@
 <?php
 
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Backup\BackupDestination\BackupDestinationFactory;
 use Spatie\Backup\Config\Config;
 use Spatie\Backup\Config\NotificationMailConfig;
 use Spatie\Backup\Events\BackupHasFailed;
+use Spatie\Backup\Events\CleanupHasFailed;
+use Spatie\Backup\Events\UnhealthyBackupWasFound;
 use Spatie\Backup\Exceptions\InvalidConfig;
 use Spatie\Backup\Notifications\Notifiable;
 use Spatie\Backup\Notifications\Notifications\BackupHasFailedNotification;
+use Spatie\Backup\Notifications\Notifications\BackupWasSuccessfulNotification;
+use Spatie\Backup\Notifications\Notifications\CleanupHasFailedNotification;
+use Spatie\Backup\Notifications\Notifications\CleanupWasSuccessfulNotification;
+use Spatie\Backup\Notifications\Notifications\HealthyBackupWasFoundNotification;
 use Spatie\Backup\Notifications\Notifications\UnhealthyBackupWasFoundNotification;
 use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays;
 use Spatie\Backup\Tests\TestSupport\Notifications\BackupHasFailedNotification as CustomBackupHasFailedNotification;
@@ -91,6 +99,72 @@ it('will send a custom notification class when configured', function () {
     Notification::assertSentTo(new Notifiable, CustomBackupHasFailedNotification::class);
     Notification::assertNotSentTo(new Notifiable, BackupHasFailedNotification::class);
 });
+
+it('will back up and clean every disk when success notifications are removed from the config', function () {
+    $this->setNow(2026, 12, 23, 10);
+
+    $notifications = config('backup.notifications.notifications');
+
+    unset($notifications[BackupWasSuccessfulNotification::class]);
+    unset($notifications[CleanupWasSuccessfulNotification::class]);
+    unset($notifications[HealthyBackupWasFoundNotification::class]);
+
+    config()->set('backup.notifications.notifications', $notifications);
+    config()->set('backup.backup.source.files.include', [$this->getStubDirectory()]);
+    config()->set('backup.backup.source.databases', []);
+    config()->set('backup.backup.destination.disks', ['local', 'secondLocal']);
+
+    Config::rebind();
+
+    $this->artisan('backup:run', ['--only-files' => true])->assertExitCode(0);
+
+    foreach (['local', 'secondLocal'] as $disk) {
+        Storage::disk($disk)->assertExists('mysite/2026-12-23-10-00-00.zip');
+
+        $this->createFileOnDisk($disk, 'mysite/expired.zip', now()->subYears(10));
+    }
+
+    $this->artisan('backup:clean')->assertExitCode(0);
+
+    foreach (['local', 'secondLocal'] as $disk) {
+        Storage::disk($disk)->assertExists('mysite/2026-12-23-10-00-00.zip');
+        Storage::disk($disk)->assertMissing('mysite/expired.zip');
+    }
+
+    $this->artisan('backup:monitor')->assertExitCode(0);
+
+    Notification::assertNothingSent();
+});
+
+it('requires an explicit empty channel list to disable failure notifications', function (string $notificationClass, object $event, bool $misspelled) {
+    $notifications = config('backup.notifications.notifications');
+
+    unset($notifications[$notificationClass]);
+
+    if ($misspelled) {
+        $notifications[$notificationClass.'Typo'] = ['mail'];
+    }
+
+    config()->set('backup.notifications.notifications', $notifications);
+
+    Config::rebind();
+
+    expect(fn () => event($event))->toThrow(ErrorException::class, 'Undefined array key "'.$notificationClass.'"');
+
+    $notifications[$notificationClass] = [];
+
+    config()->set('backup.notifications.notifications', $notifications);
+
+    Config::rebind();
+
+    event($event);
+
+    Notification::assertNothingSent();
+})->with([
+    'backup failure' => [BackupHasFailedNotification::class, new BackupHasFailed(new Exception('Backup failed'))],
+    'cleanup failure' => [CleanupHasFailedNotification::class, new CleanupHasFailed(new Exception('Cleanup failed'))],
+    'unhealthy backup' => [UnhealthyBackupWasFoundNotification::class, new UnhealthyBackupWasFound('local', 'mysite', new Collection)],
+])->with([false, true]);
 
 it('will accept a single email address', function () {
     $data = [

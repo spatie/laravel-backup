@@ -43,7 +43,7 @@ class BackupHasFailedNotification extends BaseNotification
 }
 ```
 
-note that the class name should be the same name as the base notification that you want to send otherwise an error will occur
+The class name must match the base notification's name. A different name will leave the notification unconfigured: failure notifications will raise an error, while success notifications will not be sent.
 
 ### 3. Register your custom notification in the config file
 
@@ -61,4 +61,3 @@ use \NotificationChannels\PusherPushNotifications\Channel as PusherChannel
             \App\Notifications\BackupHasFailedNotification::class => ['mail', 'slack', PusherChannel::class],
             ...
 ```
-
