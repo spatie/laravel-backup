@@ -209,6 +209,25 @@ it('can add arbritrary options to the dump command', function () {
     expect(getDumpCommand())->toContain($dumpConfig['add_extra_option']);
 });
 
+it('does not add an option without a parameter when it is set to false', function () {
+    config()->set('database.connections.mysql.dump', [
+        'do_not_create_tables' => false,
+        'do_not_dump_data' => false,
+        'use_single_transaction' => false,
+    ]);
+
+    expect(getDumpCommand())
+        ->not->toContain('--no-create-info')
+        ->not->toContain('--no-data')
+        ->not->toContain('--single-transaction');
+});
+
+it('adds an option without a parameter when it is set to true', function () {
+    config()->set('database.connections.mysql.dump', ['use_single_transaction' => true]);
+
+    expect(getDumpCommand())->toContain('--single-transaction');
+});
+
 it('can create instances of custom dumpers', function () {
     DbDumperFactory::extend('mysql', function () {
         return new MongoDb;

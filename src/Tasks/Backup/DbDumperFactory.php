@@ -6,6 +6,7 @@ use Exception;
 use Illuminate\Database\ConfigurationUrlParser;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use ReflectionMethod;
 use Spatie\Backup\Exceptions\CannotCreateDbDumper;
 use Spatie\DbDumper\Databases\MariaDb;
 use Spatie\DbDumper\Databases\MongoDb;
@@ -124,6 +125,11 @@ class DbDumperFactory
         if ($methodValue === null) {
             $dbDumper->$methodName();
 
+            return $dbDumper;
+        }
+
+        // A method without parameters can only switch an option on, so `false` must not call it.
+        if ($methodValue === false && (new ReflectionMethod($dbDumper, $methodName))->getNumberOfParameters() === 0) {
             return $dbDumper;
         }
 
