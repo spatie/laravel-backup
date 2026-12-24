@@ -78,6 +78,26 @@ it('fails instead of looping forever when a backup cannot be deleted', function 
     ]);
 });
 
+it('continues cleaning later disks after one disk is unreachable', function () {
+    config()->set('backup.backup.destination.disks', ['missing', 'local']);
+    config()->set('backup.cleanup.default_strategy.keep_all_backups_for_days', 0);
+    config()->set('backup.cleanup.default_strategy.keep_daily_backups_for_days', 0);
+    config()->set('backup.cleanup.default_strategy.keep_weekly_backups_for_weeks', 0);
+    config()->set('backup.cleanup.default_strategy.keep_monthly_backups_for_months', 0);
+    config()->set('backup.cleanup.default_strategy.keep_yearly_backups_for_years', 0);
+    $this->createFileOnDisk('local', 'mysite/recent.zip', now());
+    $this->createFileOnDisk('local', 'mysite/old.zip', now()->subYears(3));
+
+    $this->artisan('backup:clean')
+        ->expectsOutputToContain('Could not connect to disk missing')
+        ->assertExitCode(1);
+
+    Storage::disk('local')->assertExists('mysite/recent.zip');
+    Storage::disk('local')->assertMissing('mysite/old.zip');
+    Event::assertDispatched(CleanupHasFailed::class, fn (CleanupHasFailed $event) => $event->diskName === 'missing');
+    Event::assertDispatched(CleanupWasSuccessful::class, fn (CleanupWasSuccessful $event) => $event->diskName === 'local');
+});
+
 it('does not delete retained backups to account for already expired storage', function () {
     config()->set('backup.cleanup.default_strategy.delete_oldest_backups_when_using_more_megabytes_than', 2);
     $this->create1MbFileOnDisk('local', 'mysite/newest.zip', now()->subDays(1));
