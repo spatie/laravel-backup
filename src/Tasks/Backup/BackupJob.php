@@ -68,6 +68,12 @@ class BackupJob
     /** @param array<string> $allowedDbNames */
     public function onlyDbName(array $allowedDbNames): self
     {
+        foreach ($allowedDbNames as $dbName) {
+            if (! $this->dbDumpers->has((string) $dbName)) {
+                throw InvalidBackupJob::databaseDoesNotExist((string) $dbName);
+            }
+        }
+
         $this->dbDumpers = $this->dbDumpers->filter(
             fn (DbDumper $dbDumper, string $connectionName) => in_array($connectionName, $allowedDbNames)
         );

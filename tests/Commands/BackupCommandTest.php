@@ -234,6 +234,33 @@ it('will fail when trying to backup a non existing database', function () {
     $this->seeInConsoleOutput('Backup failed');
 });
 
+it('will fail when a given database name is not one of the databases to be backed up', function (array $dbNames, string $unknownDbName) {
+    config()->set('backup.backup.tries', 3);
+
+    $resultCode = Artisan::call('backup:run', ['--db-name' => $dbNames, '--tries' => 3]);
+
+    expect($resultCode)->toEqual(1);
+
+    $this->seeInConsoleOutput("There is no database connection named `{$unknownDbName}` in the databases to be backed up.");
+
+    expect(Artisan::output())->not->toContain('Attempt n°2...');
+
+    Event::assertDispatched(BackupHasFailed::class);
+
+    Storage::disk('local')->assertMissing($this->expectedZipPath);
+    Storage::disk('secondLocal')->assertMissing($this->expectedZipPath);
+})->with([
+    'unknown name' => [['wrongName'], 'wrongName'],
+    'unknown name next to a known one' => [['db1', 'wrongName'], 'wrongName'],
+    'no name' => [[null], ''],
+]);
+
+it('ignores the given database names when only backing up the files', function () {
+    $this->artisan('backup:run --only-files --db-name=wrongName')->assertExitCode(0);
+
+    Storage::disk('local')->assertExists($this->expectedZipPath);
+});
+
 it('will fail when trying to backup to an non existing diskname', function () {
     $resultCode = Artisan::call('backup:run --only-to-disk=non-existing-disk');
 
@@ -529,8 +556,9 @@ it('excludes the previous local backups from the backup', function (string $back
 })->with(['mysite', 'Shop [staging]']);
 
 it('should try again after encountering an exception when using the tries argument', function () {
-    // Use an invalid dbname to trigger failure
-    $exitCode = Artisan::call('backup:run --only-db --db-name=wrongName --tries=3');
+    // Use an empty list of databases to trigger failure
+    config()->set('backup.backup.source.databases', []);
+    $exitCode = Artisan::call('backup:run --only-db --tries=3');
     $output = Artisan::output();
 
     expect($exitCode)->toEqual(1);
@@ -542,8 +570,9 @@ it('should try again after encountering an exception when using the tries argume
 it('should try again after encountering an exception when using the tries configuration option', function () {
     config()->set('backup.backup.tries', 3);
 
-    // Use an invalid dbname to trigger failure
-    $exitCode = Artisan::call('backup:run --only-db --db-name=wrongName');
+    // Use an empty list of databases to trigger failure
+    config()->set('backup.backup.source.databases', []);
+    $exitCode = Artisan::call('backup:run --only-db');
     $output = Artisan::output();
 
     expect($exitCode)->toEqual(1);
@@ -558,8 +587,9 @@ it('should wait before trying again when retry_delay is configured (with Sleep h
     config()->set('backup.backup.tries', 3);
     config()->set('backup.backup.retry_delay', 3);
 
-    // Use an invalid dbname to trigger failure
-    $exitCode = Artisan::call('backup:run --only-db --db-name=wrongName');
+    // Use an empty list of databases to trigger failure
+    config()->set('backup.backup.source.databases', []);
+    $exitCode = Artisan::call('backup:run --only-db');
     $output = Artisan::output();
 
     expect($exitCode)->toEqual(1);
@@ -699,11 +729,24 @@ it('uses the temporary directory of the alternate config when running with --con
 });
 
 it('retries each independent backup invocation', function () {
-    Artisan::call('backup:run --only-db --db-name=wrongName --tries=3');
-    Artisan::call('backup:run --only-db --db-name=wrongName --tries=3');
+    config()->set('backup.backup.source.databases', []);
+
+    Artisan::call('backup:run --only-db --tries=3');
+    Artisan::call('backup:run --only-db --tries=3');
 
     expect(Artisan::output())
         ->toContain('Starting backup...')
         ->toContain('Attempt n°2...')
         ->toContain('Attempt n°3...');
+});
+
+it('does not retry an unknown database name because of the tries of an earlier run', function () {
+    config()->set('backup.backup.source.databases', []);
+
+    Artisan::call('backup:run --only-db --tries=3');
+    Artisan::call('backup:run --db-name=wrongName');
+
+    expect(Artisan::output())
+        ->toContain('There is no database connection named `wrongName`')
+        ->not->toContain('Attempt n°2...');
 });
