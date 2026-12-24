@@ -54,11 +54,17 @@ class EventHandler
                 return;
             }
 
-            $notifiable = $this->determineNotifiable();
+            try {
+                $notifiable = $this->determineNotifiable();
 
-            $notification = $this->determineNotification($event);
+                $notification = $this->determineNotification($event);
 
-            $notifiable->notify($notification);
+                $notifiable->notify($notification);
+            } catch (\Throwable $exception) {
+                // A mail/notification outage must not mark a stored backup
+                // as failed or stop the remaining disks from running.
+                report($exception);
+            }
         });
     }
 
