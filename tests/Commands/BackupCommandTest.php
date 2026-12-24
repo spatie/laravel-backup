@@ -235,11 +235,17 @@ it('will fail when trying to backup a non existing database', function () {
 });
 
 it('will fail when a given database name is not one of the databases to be backed up', function (array $dbNames, string $unknownDbName) {
-    $resultCode = Artisan::call('backup:run', ['--db-name' => $dbNames]);
+    config()->set('backup.backup.tries', 3);
+
+    $resultCode = Artisan::call('backup:run', ['--db-name' => $dbNames, '--tries' => 3]);
 
     expect($resultCode)->toEqual(1);
 
     $this->seeInConsoleOutput("There is no database connection named `{$unknownDbName}` in the databases to be backed up.");
+
+    expect(Artisan::output())->not->toContain('Attempt n°2...');
+
+    Event::assertDispatched(BackupHasFailed::class);
 
     Storage::disk('local')->assertMissing($this->expectedZipPath);
     Storage::disk('secondLocal')->assertMissing($this->expectedZipPath);
