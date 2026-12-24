@@ -293,6 +293,30 @@ it('keeps a yearly backup when the monthly period ends on february 29th', functi
     Storage::disk('local')->assertExists('mysite/2014-02-28.zip');
 });
 
+it('keeps the most recent backup of a day in the app timezone', function (string $prefix) {
+    date_default_timezone_set('Asia/Tokyo');
+
+    $this->setNow(2026, 12, 23, 12);
+
+    $this->createFileOnDisk('local', "mysite/{$prefix}2026-12-23-08-00-00.zip", Carbon::create(2026, 12, 23, 8));
+
+    foreach ([10, 11] as $day) {
+        $this->createFileOnDisk('local', "mysite/{$prefix}2026-12-{$day}-08-00-00.zip", Carbon::create(2026, 12, $day, 8));
+        $this->createFileOnDisk('local', "mysite/{$prefix}2026-12-{$day}-20-00-00.zip", Carbon::create(2026, 12, $day, 20));
+    }
+
+    $this->artisan('backup:clean')->assertExitCode(0);
+
+    expect(Storage::disk('local')->allFiles('mysite'))->toBe([
+        "mysite/{$prefix}2026-12-10-20-00-00.zip",
+        "mysite/{$prefix}2026-12-11-20-00-00.zip",
+        "mysite/{$prefix}2026-12-23-08-00-00.zip",
+    ]);
+})->with([
+    'date read from the filename' => '',
+    'date read from the last modified time' => 'custom_name_',
+]);
+
 it('should trigger the cleanup successful event', function () {
     $this->artisan('backup:clean')->assertExitCode(0);
 

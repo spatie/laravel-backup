@@ -85,3 +85,13 @@ it('shows the time of the newest backup in 24-hour format when it is too old', f
 
     (new MaximumAgeInDays(1))->checkHealth(BackupDestination::create('local', 'mysite'));
 })->throws(InvalidHealthCheck::class, 'The latest backup made on 2026/11/16 14:30:00 is considered too old.');
+
+it('shows the time of the newest backup in the app timezone when its filename has a prefix', function () {
+    date_default_timezone_set('Asia/Tokyo');
+
+    $this->travelTo(Carbon::create(2026, 11, 18, 15, 0, 0));
+
+    $this->create1MbFileOnDisk('local', 'mysite/custom_name_2026-11-16-08-30-00.zip', Carbon::create(2026, 11, 16, 8, 30, 0));
+
+    (new MaximumAgeInDays(1))->checkHealth(BackupDestination::create('local', 'mysite'));
+})->throws(InvalidHealthCheck::class, 'The latest backup made on 2026/11/16 08:30:00 is considered too old.');
