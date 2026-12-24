@@ -166,6 +166,15 @@ it('requires an explicit empty channel list to disable failure notifications', f
     'unhealthy backup' => [UnhealthyBackupWasFoundNotification::class, new UnhealthyBackupWasFound('local', 'mysite', new Collection)],
 ])->with([false, true]);
 
+it('does not throw when sending the notification fails', function () {
+    $notifiable = Mockery::mock(Notifiable::class);
+    $notifiable->shouldReceive('notify')->andThrow(new RuntimeException('Connection could not be established'));
+
+    app()->instance(Notifiable::class, $notifiable);
+
+    fireBackupHasFailedEvent();
+})->throwsNoExceptions();
+
 it('will accept a single email address', function () {
     $data = [
         'to' => 'single@example.com',

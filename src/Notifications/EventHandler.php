@@ -60,6 +60,10 @@ class EventHandler
                 $notification = $this->determineNotification($event);
 
                 $notifiable->notify($notification);
+            } catch (\ErrorException $exception) {
+                // A misconfiguration (e.g. a missing notification channel
+                // list) must stay loud instead of being silently swallowed.
+                throw $exception;
             } catch (\Throwable $exception) {
                 // A mail/notification outage must not mark a stored backup
                 // as failed or stop the remaining disks from running.
