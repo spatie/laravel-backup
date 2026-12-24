@@ -2,6 +2,8 @@
 
 namespace Spatie\Backup\Notifications;
 
+use ErrorException;
+use Exception;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Notifications\Notification;
@@ -54,19 +56,21 @@ class EventHandler
                 return;
             }
 
+            $notifiable = $this->determineNotifiable();
+
+            $notification = $this->determineNotification($event);
+
             try {
-                $notifiable = $this->determineNotifiable();
-
-                $notification = $this->determineNotification($event);
-
                 $notifiable->notify($notification);
-            } catch (\ErrorException $exception) {
-                // A misconfiguration (e.g. a missing notification channel
-                // list) must stay loud instead of being silently swallowed.
+            } catch (ErrorException $exception) {
                 throw $exception;
-            } catch (\Throwable $exception) {
-                // A mail/notification outage must not mark a stored backup
-                // as failed or stop the remaining disks from running.
+            } catch (Exception $exception) {
+                if (! in_array($event::class, [BackupWasSuccessful::class, CleanupWasSuccessful::class, HealthyBackupWasFound::class])) {
+                    throw $exception;
+                }
+
+                backupLogger()->warn('Could not send '.$notification::class.": {$exception->getMessage()}");
+
                 report($exception);
             }
         });
