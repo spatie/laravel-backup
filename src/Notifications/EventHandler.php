@@ -2,6 +2,8 @@
 
 namespace Spatie\Backup\Notifications;
 
+use ErrorException;
+use Exception;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Notifications\Notification;
@@ -58,7 +60,19 @@ class EventHandler
 
             $notification = $this->determineNotification($event);
 
-            $notifiable->notify($notification);
+            try {
+                $notifiable->notify($notification);
+            } catch (ErrorException $exception) {
+                throw $exception;
+            } catch (Exception $exception) {
+                if (! in_array($event::class, [BackupWasSuccessful::class, CleanupWasSuccessful::class, HealthyBackupWasFound::class])) {
+                    throw $exception;
+                }
+
+                backupLogger()->warn('Could not send '.$notification::class.": {$exception->getMessage()}");
+
+                report($exception);
+            }
         });
     }
 

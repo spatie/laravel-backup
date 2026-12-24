@@ -1,13 +1,18 @@
 <?php
 
 use Carbon\Carbon;
+use Illuminate\Notifications\ChannelManager;
+use Illuminate\Notifications\Notification as LaravelNotification;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Backup\BackupDestination\BackupDestinationFactory;
 use Spatie\Backup\Config\Config;
 use Spatie\Backup\Config\NotificationMailConfig;
 use Spatie\Backup\Events\BackupHasFailed;
+use Spatie\Backup\Events\BackupWasSuccessful;
 use Spatie\Backup\Events\CleanupHasFailed;
 use Spatie\Backup\Events\UnhealthyBackupWasFound;
 use Spatie\Backup\Exceptions\InvalidConfig;
@@ -165,6 +170,78 @@ it('requires an explicit empty channel list to disable failure notifications', f
     'cleanup failure' => [CleanupHasFailedNotification::class, new CleanupHasFailed(new Exception('Cleanup failed'))],
     'unhealthy backup' => [UnhealthyBackupWasFoundNotification::class, new UnhealthyBackupWasFound('local', 'mysite', new Collection)],
 ])->with([false, true]);
+
+it('finishes every disk when a success notification cannot be delivered', function (string $command, string $notificationClass) {
+    $this->setNow(2026, 12, 23, 10);
+
+    config()->set('backup.backup.source.files.include', [$this->getStubDirectory()]);
+    config()->set('backup.backup.source.databases', []);
+    config()->set('backup.backup.destination.disks', ['local', 'secondLocal']);
+    config()->set('backup.notifications.notifications.'.$notificationClass, ['failing']);
+
+    foreach (['local', 'secondLocal'] as $disk) {
+        $this->createFileOnDisk($disk, 'mysite/newest.zip', now());
+        $this->createFileOnDisk($disk, 'mysite/expired.zip', now()->subYears(10));
+    }
+
+    Notification::swap(new ChannelManager(app()));
+    Notification::extend('failing', fn () => new class
+    {
+        public function send(object $notifiable, LaravelNotification $notification): void
+        {
+            throw new RuntimeException('Notification transport is unavailable');
+        }
+    });
+
+    Exceptions::fake();
+
+    $exitCode = Artisan::call($command);
+
+    foreach (['local', 'secondLocal'] as $disk) {
+        if ($command === 'backup:run') {
+            Storage::disk($disk)->assertExists('mysite/2026-12-23-10-00-00.zip');
+
+            continue;
+        }
+
+        Storage::disk($disk)->assertExists('mysite/newest.zip');
+        Storage::disk($disk)->assertMissing('mysite/expired.zip');
+    }
+
+    expect($exitCode)->toBe(0);
+
+    expect(Artisan::output())->toContain('Could not send '.$notificationClass.': Notification transport is unavailable');
+
+    Exceptions::assertReported(fn (RuntimeException $exception) => $exception->getMessage() === 'Notification transport is unavailable');
+})->with([
+    ['backup:run', BackupWasSuccessfulNotification::class],
+    ['backup:clean', CleanupWasSuccessfulNotification::class],
+]);
+
+it('does not hide failures to send failure alerts', function (object $event) {
+    $notifiable = Mockery::mock(Notifiable::class);
+    $notifiable->shouldReceive('notify')->andThrow(new RuntimeException('Connection could not be established'));
+
+    app()->instance(Notifiable::class, $notifiable);
+
+    expect(fn () => event($event))->toThrow(RuntimeException::class, 'Connection could not be established');
+})->with([
+    [new BackupHasFailed(new Exception('Backup failed'))],
+    [new CleanupHasFailed(new Exception('Cleanup failed'))],
+    [new UnhealthyBackupWasFound('local', 'mysite', new Collection)],
+]);
+
+it('does not hide programming errors in success notifications', function (Throwable $exception) {
+    $notifiable = Mockery::mock(Notifiable::class);
+    $notifiable->shouldReceive('notify')->andThrow($exception);
+
+    app()->instance(Notifiable::class, $notifiable);
+
+    expect(fn () => event(new BackupWasSuccessful('local', 'mysite')))->toThrow($exception::class, 'Invalid notification');
+})->with([
+    [new TypeError('Invalid notification')],
+    [new ErrorException('Invalid notification')],
+]);
 
 it('will accept a single email address', function () {
     $data = [
