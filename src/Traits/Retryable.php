@@ -14,6 +14,7 @@ trait Retryable
 
     public function run(InputInterface $input, OutputInterface $output): int
     {
+        $this->tries = 1;
         $this->currentTry = 1;
 
         return parent::run($input, $output);

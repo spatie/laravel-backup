@@ -733,3 +733,14 @@ it('retries each independent backup invocation', function () {
         ->toContain('Attempt n°2...')
         ->toContain('Attempt n°3...');
 });
+
+it('does not retry an unknown database name because of the tries of an earlier run', function () {
+    config()->set('backup.backup.source.databases', []);
+
+    Artisan::call('backup:run --only-db --tries=3');
+    Artisan::call('backup:run --db-name=wrongName');
+
+    expect(Artisan::output())
+        ->toContain('There is no database connection named `wrongName`')
+        ->not->toContain('Attempt n°2...');
+});
