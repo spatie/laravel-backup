@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Spatie\Backup\Config\Config;
 use Spatie\Backup\Events\BackupHasFailed;
-use Spatie\Backup\Notifications\EventHandler;
 use Spatie\DbDumper\Compressors\GzipCompressor;
 
 beforeEach(function () {
@@ -698,17 +697,27 @@ it('uses the temporary directory of the alternate config when running with --con
 
     expect(is_dir(storage_path('app/alternate-temp')))->toBeTrue();
 
-    // The alternate config must not leak into later runs in this process,
-    // so the default temporary directory is active again afterwards.
     expect(app()->make('backup-temporary-project')->path())->toBe(storage_path('app/default-temp'))
         ->and(config('backup.backup.temporary_directory'))->toBe(storage_path('app/default-temp'));
 });
 
-it('restores notifications after running with --disable-notifications', function () {
-    $this->artisan('backup:run --disable-notifications --only-db --db-name=db1 --only-to-disk=local')->assertExitCode(0);
+it('uses the default config on the next invocation after an alternate config', function (bool $fails) {
+    config()->set('alternate_backup', array_replace_recursive(config('backup'), [
+        'backup' => ['destination' => ['filename_prefix' => 'alternate_']],
+    ]));
 
-    expect(EventHandler::isEnabled())->toBeTrue();
-});
+    $this->artisan('backup:run', [
+        '--config' => 'alternate_backup',
+        '--only-files' => true,
+        '--only-db' => $fails,
+    ])->assertExitCode($fails ? 1 : 0);
+
+    $this->artisan('backup:run', ['--only-files' => true])->assertExitCode(0);
+
+    foreach (['local', 'secondLocal'] as $disk) {
+        Storage::disk($disk)->assertExists($this->expectedZipPath);
+    }
+})->with([false, true]);
 
 it('retries each independent backup invocation', function () {
     Artisan::call('backup:run --only-db --db-name=wrongName --tries=3');

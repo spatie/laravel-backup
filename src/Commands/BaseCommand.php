@@ -16,7 +16,7 @@ abstract class BaseCommand extends SignalAwareCommand
     /** @var array<int> */
     protected array $handlesSignals = [];
 
-    public function __construct()
+    public function __construct(protected Config $config)
     {
         if ($this->runningInConsole() && SignalRegistry::isSupported()) {
             $this->handlesSignals[] = SIGINT;
@@ -37,27 +37,26 @@ abstract class BaseCommand extends SignalAwareCommand
 
         $notificationsEnabled = EventHandler::isEnabled();
         $originalBackupConfig = config('backup');
-        $originalConfig = app()->bound(Config::class) ? app(Config::class) : null;
+        $originalConfig = app(Config::class);
+        $originalCommandConfig = $this->config;
+        $originalCleanupStrategy = app()->getBindings()[CleanupStrategy::class];
 
         try {
             return parent::run($input, $output);
         } finally {
-            // --disable-notifications and --config must not leak into later
-            // jobs when this process stays alive (e.g. a queue worker).
             $notificationsEnabled ? EventHandler::enable() : EventHandler::disable();
 
             config()->set('backup', $originalBackupConfig);
+            $this->config = $originalCommandConfig;
 
-            if ($originalConfig !== null) {
-                app()->instance(Config::class, $originalConfig);
-                app()->bind(CleanupStrategy::class, $originalConfig->cleanup->strategy);
-            }
+            app()->instance(Config::class, $originalConfig);
+            app()->bind(CleanupStrategy::class, $originalCleanupStrategy['concrete'], $originalCleanupStrategy['shared']);
         }
     }
 
     /**
      * Make the config file passed via `--config` the active backup config for
-     * the rest of this process. Everything that resolves the config from the
+     * the duration of this command. Everything that resolves the config from the
      * container (`app(Config::class)`) or reads `config('backup.*')` directly
      * needs to see the alternate config as well, not just the command itself.
      */

@@ -23,9 +23,9 @@ class CleanupCommand extends BaseCommand implements Isolatable
 
     public function __construct(
         protected CleanupStrategy $strategy,
-        protected Config $config,
+        Config $config,
     ) {
-        parent::__construct();
+        parent::__construct($config);
     }
 
     public function handle(): int
@@ -38,16 +38,18 @@ class CleanupCommand extends BaseCommand implements Isolatable
 
         $this->setTries('cleanup');
 
+        $strategy = $this->strategy;
+
         if ($this->option('config')) {
             $this->config = $this->resolveConfig();
 
-            $this->strategy = app()->make($this->config->cleanup->strategy, ['config' => $this->config]);
+            $strategy = app()->make($this->config->cleanup->strategy, ['config' => $this->config]);
         }
 
         try {
             $backupDestinations = BackupDestinationFactory::createFromArray($this->config);
 
-            $cleanupJob = new CleanupJob($backupDestinations, $this->strategy);
+            $cleanupJob = new CleanupJob($backupDestinations, $strategy);
 
             $cleanupJob->run();
 

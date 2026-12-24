@@ -4,7 +4,6 @@ namespace Spatie\Backup\Commands;
 
 use Illuminate\Support\Collection;
 use Spatie\Backup\BackupDestination\Backup;
-use Spatie\Backup\Config\Config;
 use Spatie\Backup\Helpers\Format;
 use Spatie\Backup\Helpers\RightAlignedTableStyle;
 use Spatie\Backup\Tasks\Monitor\BackupDestinationStatus;
@@ -18,11 +17,6 @@ class ListCommand extends BaseCommand
 
     /** @var string */
     protected $description = 'Display a list of all backups.';
-
-    public function __construct(protected Config $config)
-    {
-        parent::__construct();
-    }
 
     public function handle(): int
     {
