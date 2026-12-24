@@ -3,6 +3,7 @@
 namespace Spatie\Backup\Commands;
 
 use Spatie\Backup\Config\Config;
+use Spatie\Backup\Notifications\EventHandler;
 use Spatie\Backup\Support\BackupLogger;
 use Spatie\Backup\Tasks\Cleanup\CleanupStrategy;
 use Spatie\SignalAwareCommand\SignalAwareCommand;
@@ -34,7 +35,24 @@ abstract class BaseCommand extends SignalAwareCommand
             };
         });
 
-        return parent::run($input, $output);
+        $notificationsEnabled = EventHandler::isEnabled();
+        $originalBackupConfig = config('backup');
+        $originalConfig = app()->bound(Config::class) ? app(Config::class) : null;
+
+        try {
+            return parent::run($input, $output);
+        } finally {
+            // --disable-notifications and --config must not leak into later
+            // jobs when this process stays alive (e.g. a queue worker).
+            $notificationsEnabled ? EventHandler::enable() : EventHandler::disable();
+
+            config()->set('backup', $originalBackupConfig);
+
+            if ($originalConfig !== null) {
+                app()->instance(Config::class, $originalConfig);
+                app()->bind(CleanupStrategy::class, $originalConfig->cleanup->strategy);
+            }
+        }
     }
 
     /**
