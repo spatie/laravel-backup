@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Spatie\Backup\Config\Config;
 use Spatie\Backup\Events\BackupHasFailed;
+use Spatie\Backup\Notifications\EventHandler;
 use Spatie\DbDumper\Compressors\GzipCompressor;
 
 beforeEach(function () {
@@ -695,7 +696,18 @@ it('uses the temporary directory of the alternate config when running with --con
         '--config' => 'alternate_backup',
     ])->assertExitCode(0);
 
-    expect(app()->make('backup-temporary-project')->path())->toBe(storage_path('app/alternate-temp'));
+    expect(is_dir(storage_path('app/alternate-temp')))->toBeTrue();
+
+    // The alternate config must not leak into later runs in this process,
+    // so the default temporary directory is active again afterwards.
+    expect(app()->make('backup-temporary-project')->path())->toBe(storage_path('app/default-temp'))
+        ->and(config('backup.backup.temporary_directory'))->toBe(storage_path('app/default-temp'));
+});
+
+it('restores notifications after running with --disable-notifications', function () {
+    $this->artisan('backup:run --disable-notifications --only-db --db-name=db1 --only-to-disk=local')->assertExitCode(0);
+
+    expect(EventHandler::isEnabled())->toBeTrue();
 });
 
 it('retries each independent backup invocation', function () {
