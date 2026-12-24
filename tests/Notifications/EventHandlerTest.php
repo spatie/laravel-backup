@@ -11,6 +11,7 @@ use Spatie\Backup\Events\BackupHasFailed;
 use Spatie\Backup\Events\CleanupHasFailed;
 use Spatie\Backup\Events\UnhealthyBackupWasFound;
 use Spatie\Backup\Exceptions\InvalidConfig;
+use Spatie\Backup\Notifications\EventHandler;
 use Spatie\Backup\Notifications\Notifiable;
 use Spatie\Backup\Notifications\Notifications\BackupHasFailedNotification;
 use Spatie\Backup\Notifications\Notifications\BackupWasSuccessfulNotification;
@@ -26,6 +27,45 @@ beforeEach(function () {
 });
 
 it('will send a notification by default when a backup has failed', function () {
+    fireBackupHasFailedEvent();
+
+    Notification::assertSentTo(new Notifiable, BackupHasFailedNotification::class);
+});
+
+it('restores notification delivery after a command disables it', function (string $command, array $options, int $exitCode) {
+    config()->set('backup.backup.source.databases', ['db1']);
+
+    $this->artisan($command, ['--disable-notifications' => true, ...$options])->assertExitCode($exitCode);
+
+    Notification::assertNothingSent();
+
+    fireBackupHasFailedEvent();
+
+    Notification::assertSentTo(new Notifiable, BackupHasFailedNotification::class);
+})->with([
+    'successful backup' => ['backup:run', ['--only-db' => true], 0],
+    'failed backup' => ['backup:run', ['--only-db' => true, '--only-files' => true], 1],
+    'cleanup' => ['backup:clean', [], 0],
+]);
+
+it('preserves explicitly disabled notifications', function () {
+    EventHandler::disable();
+
+    $this->artisan('backup:clean')->assertExitCode(0);
+
+    fireBackupHasFailedEvent();
+
+    Notification::assertNothingSent();
+});
+
+it('restores notifications when a command throws before handling the backup', function () {
+    config()->set('invalid_backup', 'not an array');
+
+    expect(fn () => $this->artisan('backup:run', [
+        '--disable-notifications' => true,
+        '--config' => 'invalid_backup',
+    ])->run())->toThrow(TypeError::class);
+
     fireBackupHasFailedEvent();
 
     Notification::assertSentTo(new Notifiable, BackupHasFailedNotification::class);

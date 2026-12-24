@@ -725,8 +725,29 @@ it('uses the temporary directory of the alternate config when running with --con
         '--config' => 'alternate_backup',
     ])->assertExitCode(0);
 
-    expect(app()->make('backup-temporary-project')->path())->toBe(storage_path('app/alternate-temp'));
+    expect(is_dir(storage_path('app/alternate-temp')))->toBeTrue();
+
+    expect(app()->make('backup-temporary-project')->path())->toBe(storage_path('app/default-temp'))
+        ->and(config('backup.backup.temporary_directory'))->toBe(storage_path('app/default-temp'));
 });
+
+it('uses the default config on the next invocation after an alternate config', function (bool $fails) {
+    config()->set('alternate_backup', array_replace_recursive(config('backup'), [
+        'backup' => ['destination' => ['filename_prefix' => 'alternate_']],
+    ]));
+
+    $this->artisan('backup:run', [
+        '--config' => 'alternate_backup',
+        '--only-files' => true,
+        '--only-db' => $fails,
+    ])->assertExitCode($fails ? 1 : 0);
+
+    $this->artisan('backup:run', ['--only-files' => true])->assertExitCode(0);
+
+    foreach (['local', 'secondLocal'] as $disk) {
+        Storage::disk($disk)->assertExists($this->expectedZipPath);
+    }
+})->with([false, true]);
 
 it('retries each independent backup invocation', function () {
     config()->set('backup.backup.source.databases', []);

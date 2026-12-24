@@ -421,6 +421,16 @@ it('uses the cleanup strategy from the specified configuration', function () {
     $this->artisan('backup:clean', ['--config' => 'custom_backup'])->assertExitCode(0);
 
     expect(FakeCleanupStrategy::$wasUsed)->toBeTrue();
+
+    FakeCleanupStrategy::$wasUsed = false;
+
+    $this->create1MbFileOnDisk('local', 'mysite/expired.zip', now()->subYears(10));
+
+    $this->artisan('backup:clean')->assertExitCode(0);
+
+    expect(FakeCleanupStrategy::$wasUsed)->toBeFalse();
+
+    Storage::disk('local')->assertMissing('mysite/expired.zip');
 });
 
 it('retries each independent cleanup invocation', function () {

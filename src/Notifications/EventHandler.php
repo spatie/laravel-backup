@@ -33,6 +33,11 @@ class EventHandler
         static::$enabled = true;
     }
 
+    public static function isEnabled(): bool
+    {
+        return static::$enabled;
+    }
+
     /** @var array<class-string, class-string<Notification>> */
     protected static array $eventToNotificationMap = [
         BackupHasFailed::class => BackupHasFailedNotification::class,
