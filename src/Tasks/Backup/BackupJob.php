@@ -266,10 +266,28 @@ class BackupJob
         event(new BackupZipWasCreated($pathToZip));
 
         if ($this->config->backup->verifyBackup) {
-            $this->verifyBackup($pathToZip, $manifest->count());
+            $this->verifyBackup($pathToZip, $this->countFilesExpectedInZip($manifest));
         }
 
         return $pathToZip;
+    }
+
+    protected function countFilesExpectedInZip(Manifest $manifest): int
+    {
+        $paths = [];
+
+        foreach ($manifest->files() as $path) {
+            // Broken symlinks and special files, like sockets, can't be added to a zip.
+            // A regular file that has disappeared is still expected.
+            if (! is_file($path) && ! is_dir($path) && (is_link($path) || file_exists($path))) {
+                continue;
+            }
+
+            // Overlapping include paths list the same file more than once.
+            $paths[$path] = true;
+        }
+
+        return count($paths);
     }
 
     protected function verifyBackup(string $pathToZip, int $expectedFileCount): void
