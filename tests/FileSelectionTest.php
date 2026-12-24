@@ -170,6 +170,16 @@ it('can select a single file', function () {
     );
 });
 
+it('excludes an explicitly included file that is also excluded', function () {
+    $fileSelection = (new FileSelection([
+        $this->sourceDirectory.'/.dotfile',
+        $this->sourceDirectory.'/file1.txt',
+    ]))->excludeFilesFrom($this->sourceDirectory.'/.dotfile');
+
+    expect(iterator_to_array($fileSelection->selectedFiles(), false))
+        ->toBe([$this->sourceDirectory.'/file1.txt']);
+});
+
 it('provides a factory method', function () {
     $fileSelection = FileSelection::create();
 
