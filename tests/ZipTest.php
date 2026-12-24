@@ -1,6 +1,7 @@
 <?php
 
 use Spatie\Backup\Config\Config;
+use Spatie\Backup\Exceptions\BackupFailed;
 use Spatie\Backup\Tasks\Backup\Zip;
 
 beforeEach(function () {
@@ -43,4 +44,19 @@ it('encrypts files added without a name in zip when a password is configured', f
     expect($zipArchive->statIndex(0)['encryption_method'])->toBe(ZipArchive::EM_AES_256);
 
     $zipArchive->close();
+});
+
+it('fails when adding a file that does not exist', function () {
+    expect(fn () => $this->zip->add("{$this->getTempDirectory()}/missing.txt"))
+        ->toThrow(BackupFailed::class);
+});
+
+it('fails when a file disappears before the zip is closed', function () {
+    $file = "{$this->getTempDirectory()}/disappearing.txt";
+    file_put_contents($file, 'contents');
+
+    $this->zip->add($file);
+    unlink($file);
+
+    expect(fn () => @$this->zip->close())->toThrow(BackupFailed::class);
 });
