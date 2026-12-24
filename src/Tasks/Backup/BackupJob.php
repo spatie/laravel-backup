@@ -255,6 +255,11 @@ class BackupJob
 
     protected function createZipContainingEveryFileInManifest(Manifest $manifest): string
     {
+        // Count before zipping, so a file that gets lost while zipping is noticed.
+        $expectedFileCount = $this->config->backup->verifyBackup
+            ? $this->countFilesExpectedInZip($manifest)
+            : null;
+
         backupLogger()->info("Zipping {$manifest->count()} files and directories...");
 
         $pathToZip = $this->temporaryDirectory->path($this->config->backup->destination->filenamePrefix.$this->filename);
@@ -265,8 +270,8 @@ class BackupJob
 
         event(new BackupZipWasCreated($pathToZip));
 
-        if ($this->config->backup->verifyBackup) {
-            $this->verifyBackup($pathToZip, $this->countFilesExpectedInZip($manifest));
+        if ($expectedFileCount !== null) {
+            $this->verifyBackup($pathToZip, $expectedFileCount);
         }
 
         return $pathToZip;

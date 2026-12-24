@@ -83,6 +83,30 @@ it('fails the backup when a file disappears before it is added to the archive', 
         ->assertExitCode(1);
 });
 
+it('fails the backup when the target of a symlink gets lost while zipping', function () {
+    $directory = "{$this->getTempDirectory()}/with-symlink";
+    $target = "{$this->getTempDirectory()}/target.txt";
+    mkdir($directory);
+    file_put_contents("{$directory}/file.txt", 'contents');
+    file_put_contents($target, 'contents');
+    symlink($target, "{$directory}/link.txt");
+
+    config()->set('backup.backup.source.files.include', [$directory]);
+
+    Event::listen(BackupZipWasCreated::class, function (BackupZipWasCreated $event) use ($directory, $target) {
+        unlink($target);
+
+        $zip = new ZipArchive;
+        $zip->open($event->pathToZip);
+        expect($zip->deleteName(ltrim("{$directory}/link.txt", '/')))->toBeTrue();
+        $zip->close();
+    });
+
+    $this->artisan('backup:run --only-files')
+        ->expectsOutputToContain('Backup verification failed')
+        ->assertExitCode(1);
+});
+
 it('does not verify the archive when verification is disabled', function () {
     config()->set('backup.backup.verify_backup', false);
 
