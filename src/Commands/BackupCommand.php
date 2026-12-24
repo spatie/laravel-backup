@@ -62,12 +62,10 @@ class BackupCommand extends BaseCommand implements Isolatable
                 $backupJob->dontBackupFilesystem();
             }
 
-            if ($this->option('db-name')) {
-                $backupJob->onlyDbName($this->option('db-name'));
-            }
-
             if ($this->option('only-files')) {
                 $backupJob->dontBackupDatabases();
+            } elseif ($this->option('db-name')) {
+                $backupJob->onlyDbName($this->option('db-name'));
             }
 
             if ($this->option('only-to-disk')) {
