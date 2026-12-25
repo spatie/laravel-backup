@@ -81,6 +81,10 @@ class FileSelection
         }
 
         foreach ($this->includedFiles() as $includedFile) {
+            if ($this->shouldExclude($includedFile)) {
+                continue;
+            }
+
             yield $includedFile;
         }
 
