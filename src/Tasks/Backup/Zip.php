@@ -95,13 +95,17 @@ class Zip
         $password = $this->config->backup->password;
 
         if ($this->encryptionAlgorithm !== null && $password !== null) {
-            $this->zipFile->setPassword($password);
+            if ($this->zipFile->setPassword($password) !== true) {
+                throw BackupFailed::from(new \Exception("Failed to set the encryption password for zip file at '{$this->pathToZip}'."));
+            }
         }
     }
 
     public function close(): void
     {
-        $this->zipFile->close();
+        if ($this->zipFile->close() !== true) {
+            throw BackupFailed::from(new \Exception("Failed to close zip file at '{$this->pathToZip}'. The archive may be incomplete."));
+        }
     }
 
     public function add(string|iterable $files, ?string $nameInZip = null): self
@@ -118,16 +122,26 @@ class Zip
         $compressionLevel = $this->config->backup->destination->compressionLevel;
 
         foreach ($files as $file) {
+            if (! is_dir($file) && ! is_file($file)) {
+                throw BackupFailed::from(new \Exception("Failed to add '{$file}' to zip file at '{$this->pathToZip}' because it does not exist."));
+            }
+
             if (is_dir($file)) {
-                $this->zipFile->addEmptyDir(ltrim($nameInZip ?: $file, DIRECTORY_SEPARATOR));
+                if ($this->zipFile->addEmptyDir(ltrim($nameInZip ?: $file, DIRECTORY_SEPARATOR)) !== true) {
+                    throw BackupFailed::from(new \Exception("Failed to add directory '{$file}' to zip file at '{$this->pathToZip}'."));
+                }
             }
 
             if (is_file($file)) {
                 $fileNameInZip = ltrim($nameInZip ?: $file, DIRECTORY_SEPARATOR);
 
-                $this->zipFile->addFile($file, $fileNameInZip);
+                if ($this->zipFile->addFile($file, $fileNameInZip) !== true) {
+                    throw BackupFailed::from(new \Exception("Failed to add '{$file}' to zip file at '{$this->pathToZip}'."));
+                }
 
-                $this->zipFile->setCompressionName($fileNameInZip, $compressionMethod, $compressionLevel);
+                if ($this->zipFile->setCompressionName($fileNameInZip, $compressionMethod, $compressionLevel) !== true) {
+                    throw BackupFailed::from(new \Exception("Failed to set compression for '{$fileNameInZip}' in zip file at '{$this->pathToZip}'."));
+                }
 
                 if ($this->encryptionAlgorithm !== null) {
                     $result = $this->zipFile->setEncryptionName($fileNameInZip, $this->encryptionAlgorithm);
