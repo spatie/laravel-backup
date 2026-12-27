@@ -19,7 +19,9 @@ class CleanupJob
 
     public function run(): void
     {
-        $this->backupDestinations->each(function (BackupDestination $backupDestination) {
+        $firstException = null;
+
+        $this->backupDestinations->each(function (BackupDestination $backupDestination) use (&$firstException) {
             try {
                 if (! $backupDestination->isReachable()) {
                     throw new Exception("Could not connect to disk {$backupDestination->diskName()} because: {$backupDestination->connectionError()}");
@@ -47,8 +49,12 @@ class CleanupJob
                     backupName: $backupDestination->backupName(),
                 ));
 
-                throw $exception;
+                $firstException ??= $exception;
             }
         });
+
+        if ($firstException !== null) {
+            throw $firstException;
+        }
     }
 }
