@@ -444,3 +444,23 @@ it('retries each independent cleanup invocation', function () {
         ->toContain('Attempt n°2...')
         ->toContain('Attempt n°3...');
 });
+
+it('keeps cleaning the remaining disks when one disk is unreachable', function () {
+    config()->set('backup.backup.destination.disks', ['unreachable', 'secondLocal']);
+
+    $this->createFileOnDisk('secondLocal', 'mysite/newest.zip', now()->subDay());
+    $this->createFileOnDisk('secondLocal', 'mysite/expired.zip', now()->subYears(10));
+
+    $unreachableDisk = Mockery::mock(FilesystemAdapter::class);
+    $unreachableDisk->shouldReceive('files')->andThrow(new Exception('Connection refused'));
+    Storage::set('unreachable', $unreachableDisk);
+
+    $this->artisan('backup:clean')
+        ->expectsOutputToContain('Could not connect to disk unreachable')
+        ->assertExitCode(1);
+
+    Storage::disk('secondLocal')->assertMissing('mysite/expired.zip');
+
+    Event::assertDispatched(CleanupHasFailed::class, fn (CleanupHasFailed $event) => $event->diskName === 'unreachable');
+    Event::assertDispatched(CleanupWasSuccessful::class, fn (CleanupWasSuccessful $event) => $event->diskName === 'secondLocal');
+});
