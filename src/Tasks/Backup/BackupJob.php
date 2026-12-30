@@ -4,6 +4,7 @@ namespace Spatie\Backup\Tasks\Backup;
 
 use Carbon\Carbon;
 use Exception;
+use FilesystemIterator;
 use Generator;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Container\BindingResolutionException;
@@ -41,6 +42,8 @@ class BackupJob
     protected string $filename;
 
     protected TemporaryDirectory $temporaryDirectory;
+
+    protected TemporaryDirectory $workingDirectory;
 
     protected bool $signals = true;
 
@@ -175,17 +178,13 @@ class BackupJob
     /** @throws Exception */
     public function run(): void
     {
-        $this->temporaryDirectory
-            ->name('temp')
-            ->force()
-            ->create()
-            ->empty();
+        $this->createWorkingDirectory();
 
         if ($this->signals) {
             Signal::handle(SIGINT, function (Command $command) {
                 $command->info('Cleaning up temporary directory...');
 
-                $this->temporaryDirectory->delete();
+                $this->deleteWorkingDirectory();
             });
         }
 
@@ -206,16 +205,39 @@ class BackupJob
         } catch (Exception $exception) {
             backupLogger()->error("Backup failed because: {$exception->getMessage()}.".PHP_EOL.$exception->getTraceAsString());
 
-            $this->temporaryDirectory->delete();
+            $this->deleteWorkingDirectory();
 
             throw BackupFailed::from($exception);
         }
 
-        $this->temporaryDirectory->delete();
+        $this->deleteWorkingDirectory();
 
         if ($this->signals) {
             Signal::clearHandlers(SIGINT);
         }
+    }
+
+    /** Other backups can be running, so every backup works in its own directory. */
+    protected function createWorkingDirectory(): void
+    {
+        rescue(fn () => $this->temporaryDirectory->name('temp')->create(), report: false);
+
+        $this->workingDirectory = $this->temporaryDirectory::make($this->temporaryDirectory->path());
+
+        foreach (new FilesystemIterator($this->temporaryDirectory->path()) as $file) {
+            // Left behind by a killed backup. A file that is gone by now has no time.
+            if (@filemtime($file->getPathname()) < now()->subDay()->getTimestamp()) {
+                (new TemporaryDirectory($file->getPathname()))->delete();
+            }
+        }
+    }
+
+    protected function deleteWorkingDirectory(): void
+    {
+        $this->workingDirectory->delete();
+
+        // Fails when another backup still works in it
+        @rmdir($this->temporaryDirectory->path());
     }
 
     protected function createBackupManifest(): Manifest
@@ -224,7 +246,7 @@ class BackupJob
 
         backupLogger()->info('Determining files to backup...');
 
-        $manifest = Manifest::create($this->temporaryDirectory->path('manifest.txt'))
+        $manifest = Manifest::create($this->workingDirectory->path('manifest.txt'))
             ->addFiles($databaseDumps)
             ->addFiles($this->filesToBeBackedUp());
 
@@ -257,7 +279,7 @@ class BackupJob
     {
         backupLogger()->info("Zipping {$manifest->count()} files and directories...");
 
-        $pathToZip = $this->temporaryDirectory->path($this->config->backup->destination->filenamePrefix.$this->filename);
+        $pathToZip = $this->workingDirectory->path($this->config->backup->destination->filenamePrefix.$this->filename);
 
         $zip = Zip::createForManifest($manifest, $pathToZip);
 
@@ -332,7 +354,7 @@ class BackupJob
                     $fileName .= '.'.$dbDumper->getCompressorExtension();
                 }
 
-                $temporaryFilePath = $this->temporaryDirectory->path('db-dumps'.DIRECTORY_SEPARATOR.$fileName);
+                $temporaryFilePath = $this->workingDirectory->path('db-dumps'.DIRECTORY_SEPARATOR.$fileName);
 
                 event(new DumpingDatabase($dbDumper));
 
