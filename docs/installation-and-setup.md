@@ -135,6 +135,7 @@ return [
          * The base of the dump filename, either 'database' or 'connection'
          *
          * If 'database' (default), the dumped filename will contain the database name.
+         * The connection name is added when another dump already uses that filename.
          * If 'connection', the dumped filename will contain the connection name.
          */
         'database_dump_filename_base' => 'database',

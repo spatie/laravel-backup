@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Spatie\Backup\Config\Config;
 use Spatie\Backup\Events\BackupHasFailed;
+use Spatie\Backup\Tasks\Backup\DbDumperFactory;
+use Spatie\Backup\Tests\TestSupport\FakeDbDumper;
 use Spatie\DbDumper\Compressors\GzipCompressor;
 
 beforeEach(function () {
@@ -619,6 +621,30 @@ it('uses connection name in place of database name for dump filename', function 
      * This prevents the errors from other tests trying to delete and recreate the folder.
      */
     app()['db']->disconnect();
+});
+
+it('keeps the dumps of databases that have the same name on different servers', function () {
+    DbDumperFactory::extend('fake', fn () => new FakeDbDumper);
+
+    foreach (['server1', 'server2', 'server3'] as $server) {
+        config()->set("database.connections.{$server}", [
+            'driver' => 'fake',
+            'host' => $server,
+            'database' => 'app',
+        ]);
+    }
+
+    config()->set('backup.backup.source.databases', ['server1', 'server2', 'server3']);
+
+    $this->artisan('backup:run --only-db')->assertExitCode(0);
+
+    $zip = new ZipArchive;
+    $zip->open($this->getFullDiskPath('local', $this->expectedZipPath));
+
+    expect($zip->numFiles)->toBe(3)
+        ->and($zip->getFromName('db-dumps/fakedbdumper-app.sql'))->toBe('dump of app on server1')
+        ->and($zip->getFromName('db-dumps/fakedbdumper-app-server2.sql'))->toBe('dump of app on server2')
+        ->and($zip->getFromName('db-dumps/fakedbdumper-app-server3.sql'))->toBe('dump of app on server3');
 });
 
 it('can create a backup when no databases specified', function () {

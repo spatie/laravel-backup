@@ -305,8 +305,10 @@ class BackupJob
      */
     protected function dumpDatabases(): array
     {
+        $usedFileNames = [];
+
         return $this->dbDumpers
-            ->map(function (DbDumper $dbDumper, string $key): string {
+            ->map(function (DbDumper $dbDumper, string $key) use (&$usedFileNames): string {
                 backupLogger()->info("Dumping database {$dbDumper->getDbName()}...");
 
                 $dbType = mb_strtolower(basename(str_replace('\\', '/', $dbDumper::class)));
@@ -324,6 +326,13 @@ class BackupJob
                 if ($timeStampFormat = $this->config->backup->databaseDumpFileTimestampFormat) {
                     $timeStamp = '-'.Carbon::now()->format($timeStampFormat);
                 }
+
+                // Databases on different servers can have the same name, their dumps may not overwrite each other.
+                while (in_array("{$dbType}-{$dbName}", $usedFileNames, true)) {
+                    $dbName .= "-{$key}";
+                }
+
+                $usedFileNames[] = "{$dbType}-{$dbName}";
 
                 $fileName = "{$dbType}-{$dbName}{$timeStamp}.{$this->getExtension($dbDumper)}";
 
