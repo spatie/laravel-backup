@@ -1,6 +1,7 @@
 <?php
 
 use Spatie\Backup\Tasks\Backup\FileSelection;
+use Symfony\Component\Finder\Exception\AccessDeniedException;
 
 beforeEach(function () {
     $this->sourceDirectory = $this->getStubDirectory();
@@ -199,6 +200,38 @@ it('preserves links to included targets inside excluded directories', function (
 
     expect(in_array("{$root}/source/excluded/directory-link/keep.txt", $files))->toBe($followLinks);
 })->with([false, true]);
+
+it('does not need to read excluded directories', function () {
+    $this->initializeTempDirectory();
+    $root = $this->getTempDirectory();
+    mkdir("{$root}/mysql-data");
+    file_put_contents("{$root}/keep.txt", 'keep');
+    chmod("{$root}/mysql-data", 0000);
+
+    try {
+        $selection = (new FileSelection($root))->excludeFilesFrom("{$root}/mysql-data");
+
+        expect(iterator_to_array($selection->selectedFiles(), false))
+            ->toContain("{$root}/keep.txt")
+            ->not->toContain("{$root}/mysql-data");
+    } finally {
+        chmod("{$root}/mysql-data", 0755);
+    }
+});
+
+it('still fails when a directory that is not excluded cannot be read', function () {
+    $this->initializeTempDirectory();
+    $root = $this->getTempDirectory();
+    mkdir("{$root}/uploads");
+    chmod("{$root}/uploads", 0000);
+
+    try {
+        expect(fn () => iterator_to_array((new FileSelection($root))->selectedFiles(), false))
+            ->toThrow(AccessDeniedException::class);
+    } finally {
+        chmod("{$root}/uploads", 0755);
+    }
+})->skip(PHP_OS_FAMILY === 'Windows' || (function_exists('posix_geteuid') && posix_geteuid() === 0), 'Needs file permissions');
 
 it('refreshes exclusion types when selecting files again', function () {
     $this->initializeTempDirectory();
