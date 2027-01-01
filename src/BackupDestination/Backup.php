@@ -45,9 +45,19 @@ class Backup
     {
         if ($this->cachedDate === null) {
             try {
-                $basename = basename($this->path);
+                $filename = basename($this->path);
 
-                $this->cachedDate = Carbon::createFromFormat(BackupJob::FILENAME_FORMAT, $basename);
+                // The date comes last, after the `filename_prefix` when there is one.
+                preg_match('/\d{4}(-\d{2}){5}\.zip\z/', $filename, $matches);
+
+                $date = Carbon::createFromFormat(BackupJob::FILENAME_FORMAT, $matches[0] ?? $filename);
+
+                // PHP only warns about a date such as February 31, and moves it to March.
+                if ($date === null || Carbon::getLastErrors() !== false) {
+                    throw new InvalidArgumentException("There is no valid date in `{$filename}`.");
+                }
+
+                $this->cachedDate = $date;
             } catch (InvalidArgumentException) {
                 $this->cachedDate = Carbon::createFromTimestamp($this->disk->lastModified($this->path), date_default_timezone_get());
             }
