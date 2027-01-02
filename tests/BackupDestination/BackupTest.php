@@ -123,6 +123,27 @@ it('need a float type size', function () {
     expect($backup->sizeInBytes())->toBeFloat();
 });
 
+it('reads the date from the filename', function (string $name) {
+    $backup = getBackupForFile($name, 10);
+
+    expect($backup->date()->format('Y-m-d H:i:s'))->toBe('2026-01-02 03:04:05');
+})->with([
+    'without a prefix' => '2026-01-02-03-04-05.zip',
+    'with a prefix' => 'nightly-2026-01-02-03-04-05.zip',
+    'with a prefix that ends in a digit' => 'server12026-01-02-03-04-05.zip',
+    'with a prefix that looks like a date' => '2025-12-31-2026-01-02-03-04-05.zip',
+]);
+
+it('uses the last modified date when the filename does not end with a valid date', function (string $name) {
+    $backup = getBackupForFile($name, 10);
+
+    expect($backup->date()->timestamp)->toBe(Storage::disk('local')->lastModified("mysite.com/{$name}"));
+})->with([
+    'no date' => 'nightly.zip',
+    'text after the date' => '2026-01-02-03-04-05-nightly.zip',
+    'a date that does not exist' => 'nightly-2026-02-31-03-04-05.zip',
+]);
+
 function getBackupForFile(string $name, int $ageInDays = 0): Backup
 {
     $disk = Storage::disk('local');
