@@ -5,6 +5,7 @@ namespace Spatie\Backup\Tasks\Backup;
 use Generator;
 use Illuminate\Support\Collection;
 use Symfony\Component\Finder\Finder;
+use Symfony\Component\Finder\SplFileInfo;
 
 class FileSelection
 {
@@ -89,6 +90,13 @@ class FileSelection
         if ($directories === []) {
             return [];
         }
+
+        // Don't open excluded directories that can't be read. Readable ones are still
+        // searched, because links in them can point to files that aren't excluded.
+        $finder->filter(
+            fn (SplFileInfo $file) => ! $file->isDir() || $file->isReadable() || ! $this->shouldExclude($file->getPathname()),
+            prune: true,
+        );
 
         $finder->in($directories);
 
